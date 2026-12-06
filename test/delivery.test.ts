@@ -8,6 +8,16 @@ const job: WebhookJob = {
   url: 'https://receiver.example/hooks',
   event: 'order.paid',
   payload: { total: 42 },
+  createdAt: '2026-12-06T12:00:00Z',
+};
+
+/** The same job as it is written on the queue. */
+const queued = {
+  delivery_id: 'd-1',
+  url: 'https://receiver.example/hooks',
+  event: 'order.paid',
+  created_at: '2026-12-06T12:00:00Z',
+  payload: { total: 42 },
 };
 
 const respond = (
@@ -24,23 +34,50 @@ const respond = (
 
 const deps = (fetch: typeof globalThis.fetch) => ({
   fetch,
-  signingSecret: 's3cret',
+  signingSecrets: ['s3cret'] as const,
   timeoutMs: 1000,
   nowSeconds: () => 1_800_000_000,
 });
 
 describe('parseJob', () => {
-  it('accepts a complete job', () => {
-    expect(parseJob(JSON.stringify(job))).toEqual(job);
+  it('maps a snake_case job to the camelCase of the code', () => {
+    expect(parseJob(JSON.stringify(queued))).toEqual(job);
+  });
+
+  it('accepts a fraction of a second in created_at', () => {
+    expect(parseJob(JSON.stringify({
+      ...queued,
+      created_at: '2026-12-06T12:00:00.123Z',
+    })).createdAt).toBe('2026-12-06T12:00:00.123Z');
   });
 
   it('rejects missing fields', () => {
     expect(() => parseJob(JSON.stringify({ url: job.url }))).toThrow(TypeError);
   });
 
+  it('rejects a job in the old camelCase shape, naming what it lacks', () => {
+    expect(() => parseJob(JSON.stringify(job))).toThrow('missing or not a string: delivery_id, created_at');
+  });
+
+  it('rejects a body that is not a JSON object', () => {
+    expect(() => parseJob('[]')).toThrow('job must be a JSON object');
+  });
+
+  it.each([
+    '2026-12-06T12:00:00+00:00',
+    '2026-12-06 12:00:00Z',
+    '2026-13-45T12:00:00Z',
+    'yesterday',
+  ])('rejects a created_at that is not RFC 3339 in UTC (%s)', (createdAt) => {
+    expect(() => parseJob(JSON.stringify({
+      ...queued,
+      created_at: createdAt,
+    }))).toThrow(/created_at must be RFC 3339 in UTC/);
+  });
+
   it('rejects plain http URLs', () => {
     expect(() => parseJob(JSON.stringify({
-      ...job,
+      ...queued,
       url: 'http://receiver.example',
     }))).toThrow(/https/);
   });
@@ -155,5 +192,89 @@ describe('deliver', () => {
       headers['X-Webhook-Signature'] ?? '',
       { nowSeconds: 1_800_000_000 },
     )).toBe(true);
+  });
+
+  it('sends id, event, created_at and data in the body', async () => {
+    const fetch = respond(200);
+
+    await deliver(
+      job,
+      1,
+      deps(fetch),
+    );
+
+    const init = fetch.mock.calls.at(0)?.at(1) as RequestInit;
+
+    expect(init.body).toBe(JSON.stringify({
+      id: 'd-1',
+      event: 'order.paid',
+      created_at: '2026-12-06T12:00:00Z',
+      data: { total: 42 },
+    }));
+  });
+
+  it('signs with one entry per secret, each verifiable on its own, while a previous secret is set', async () => {
+    const fetch = respond(200);
+
+    await deliver(
+      job,
+      1,
+      {
+        ...deps(fetch),
+        signingSecrets: [
+          'current',
+          'previous',
+        ],
+      },
+    );
+
+    const init = fetch.mock.calls.at(0)?.at(1) as RequestInit;
+    const header = (init.headers as Record<string, string>)['X-Webhook-Signature'] ?? '';
+
+    const [
+      timestamp,
+      ...entries
+    ] = header.split(',');
+
+    expect(entries).toHaveLength(2);
+
+    const verifiesAlone = (
+      secret: string,
+      index: number,
+    ) => verify(
+      secret,
+      init.body as string,
+      `${timestamp},${entries[index]}`,
+      { nowSeconds: 1_800_000_000 },
+    );
+
+    expect([
+      verifiesAlone(
+        'current',
+        0,
+      ),
+      verifiesAlone(
+        'previous',
+        1,
+      ),
+    ]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it('signs with a single entry without a previous secret', async () => {
+    const fetch = respond(200);
+
+    await deliver(
+      job,
+      1,
+      deps(fetch),
+    );
+
+    const init = fetch.mock.calls.at(0)?.at(1) as RequestInit;
+    const headers = init.headers as Record<string, string>;
+
+    expect(headers['X-Webhook-Signature']).toMatch(/^t=\d+,v1=[0-9a-f]{64}$/);
   });
 });

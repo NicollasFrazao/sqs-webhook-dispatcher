@@ -16,9 +16,10 @@ Two more readings, each with the moment it applies:
 - **before changing how a record is retried, dead-lettered or acknowledged** —
   [`architecture.md`](/.context/docs/architecture.md), sections "Guarantees" and "Why retries use the
   visibility timeout";
-- **before changing the request a receiver gets (headers, body, signature)** —
-  [`security.md`](/.context/docs/security.md), section "Signature scheme", because receivers already
-  verify it.
+- **before changing the request a receiver gets (headers, body, signature) or the job senders
+  enqueue** — [`api-conventions.md`](/.context/docs/api-conventions.md), sections "In this
+  repository" and "Outgoing webhooks", and [`security.md`](/.context/docs/security.md), section
+  "Signature scheme", because receivers already verify it and other services send the same format.
 
 > **This file is the source of the agent surfaces.** `AGENTS.md`, `.claude/CLAUDE.md` and
 > `.github/copilot-instructions.md` are byte-for-byte copies of `.context/docs/README.md`, written by
@@ -32,6 +33,7 @@ Two more readings, each with the moment it applies:
 | --- | --- |
 | [Project overview](/.context/docs/project-overview.md) | What the dispatcher does, for whom, and what it deliberately does not do |
 | [Architecture](/.context/docs/architecture.md) | Modules and their import rules, guarantees, retries, the CDK stack |
+| [API conventions](/.context/docs/api-conventions.md) | **Normative.** The REST conventions of the portfolio; here, the job's snake_case shape and the outgoing webhook request |
 | [Development conventions](/.context/docs/development-conventions.md) | **Normative.** Quality gate, code rules, commits, branches, PRs, language |
 | [Development workflow](/.context/docs/development-workflow.md) | Setup, day-to-day commands, recipes (new outcome, new setting, deploy) |
 | [Testing strategy](/.context/docs/testing-strategy.md) | Test files, fakes instead of AWS mocks, CDK template assertions, coverage |

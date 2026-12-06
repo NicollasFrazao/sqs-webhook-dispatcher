@@ -13,16 +13,19 @@ scaffoldVersion: "2.0.0"
 ## Happy path
 
 1. The sender calls `SendMessage` on the delivery queue with a JSON body
-   `{ deliveryId, url, event, payload }`.
+   `{ delivery_id, url, event, created_at, payload }` in snake_case (`created_at`: when it was
+   enqueued, RFC 3339 in UTC).
 2. The SQS event source invokes the function with up to 10 records (1 s batching window), at most
    10 invocations at a time.
-3. `createDispatcher` (`src/dispatcher.ts`) reads the signing secret once for the batch
-   (`cachedSigningSecret`, once per container) and handles every record in parallel.
-4. For each record: `parseJob` validates the body; the attempt number is
-   `ApproximateReceiveCount`.
-5. `deliver` (`src/domain/delivery.ts`) POSTs `{"id","event","data"}` with `X-Webhook-Id`,
-   `X-Webhook-Event`, `X-Webhook-Attempt` and `X-Webhook-Signature: t=<unix>,v1=<hex>`, a timeout
-   of `REQUEST_TIMEOUT_MS` and `redirect: 'manual'`.
+3. `createDispatcher` (`src/dispatcher.ts`) reads the signing secrets once for the batch
+   (`cachedSigningSecrets`, once per container: the current one and, while
+   `SIGNING_SECRET_PREVIOUS_ARN` is set, the previous one) and handles every record in parallel.
+4. For each record: `parseJob` validates the body and maps it to the camelCase `WebhookJob`; the
+   attempt number is `ApproximateReceiveCount`.
+5. `deliver` (`src/domain/delivery.ts`) POSTs `{"id","event","created_at","data"}` with
+   `X-Webhook-Id`, `X-Webhook-Event`, `X-Webhook-Attempt` and
+   `X-Webhook-Signature: t=<unix>,v1=<hex>` (one more `v1=<hex>` per previous secret), a timeout of
+   `REQUEST_TIMEOUT_MS` and `redirect: 'manual'`.
 6. `2xx` → logged as `delivered`; the record is not reported, so Lambda deletes it.
 
 ## Retry loop
@@ -39,7 +42,7 @@ receiver 5xx / 408 / 425 / 429 / timeout / network error
 ## Giving up
 
 ```
-invalid job | other 4xx | 3xx | attempt >= MAX_ATTEMPTS
+invalid job (not JSON, a missing field, camelCase, bad created_at, not https) | other 4xx | 3xx | attempt >= MAX_ATTEMPTS
   └─ SendMessage to the dead-letter queue
        (same body, attributes reason ≤ 1024 chars and attempts)
        ├─ ok     → logged `dead-lettered`; record not reported → deleted

@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { type QueuePort, createDispatcher } from '../src/dispatcher.js';
 
 const job = {
-  deliveryId: 'd-1',
+  delivery_id: 'd-1',
   url: 'https://receiver.example/hooks',
   event: 'order.paid',
+  created_at: '2026-12-06T12:00:00Z',
   payload: {},
 };
 
@@ -56,7 +57,7 @@ function setup(
     },
     queue,
     fetch,
-    signingSecret: () => Promise.resolve('secret'),
+    signingSecrets: () => Promise.resolve(['secret'] as const),
     random: () => 0.5,
     log: vi.fn(),
   });
@@ -157,6 +158,32 @@ describe('dispatcher', () => {
     expect(queue.deadLetter).toHaveBeenCalledWith(
       'not json',
       expect.stringMatching(/^invalid job/),
+      1,
+    );
+  });
+
+  it('dead-letters a job in the old camelCase shape with the reason', async () => {
+    const {
+      queue,
+      fetch,
+      run,
+    } = setup(200);
+
+    const camelCase = {
+      deliveryId: 'd-1',
+      url: job.url,
+      event: job.event,
+      createdAt: job.created_at,
+      payload: {},
+    };
+
+    expect(await run(record(camelCase))).toEqual({ batchItemFailures: [] });
+    expect(fetch).not.toHaveBeenCalled();
+
+    expect(queue.deadLetter).toHaveBeenCalledWith(
+      JSON.stringify(camelCase),
+      'invalid job: job must have delivery_id, url, event, created_at, payload; '
+      + 'missing or not a string: delivery_id, created_at',
       1,
     );
   });

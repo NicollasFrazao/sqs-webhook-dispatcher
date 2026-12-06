@@ -175,7 +175,7 @@ The pull request that changes the code updates the documents it makes stale, in 
 | A change to a guarantee, the retry loop or dead-lettering | [architecture.md](architecture.md), "Guarantees", and [data-flow.md](data-flow.md) |
 | A new HTTP status classification (outcome) | the outcome table in the repository `README.md`, "How it works" |
 | A new setting or environment variable | the variable table in the repository `README.md`, "Running it" |
-| A change to the request a receiver gets | [security.md](security.md), "Signature scheme" |
+| A change to the request a receiver gets or to the job | [security.md](security.md), "Signature scheme", [api-conventions.md](api-conventions.md), "In this repository", and `test/fixtures/signed-request.json` |
 | A new resource or permission in the stack | [architecture.md](architecture.md), "The stack", and [security.md](security.md) for IAM |
 | A new script, hook or CI job | [tooling.md](tooling.md) and the quality gate above |
 | A new kind of test or test helper | [testing-strategy.md](testing-strategy.md) |

@@ -1,8 +1,14 @@
-import { SIGNATURE_HEADER, sign } from './signature.js';
+import { SIGNATURE_HEADER, type SigningSecrets, sign } from './signature.js';
 
-/** One webhook to deliver: the message body on the queue. */
+/**
+ * One webhook to deliver, as the code uses it.
+ *
+ * @remarks
+ * The message on the queue is written in snake_case (see {@link parseJob}); this is its camelCase
+ * mapping, so no snake_case name reaches the rest of the code.
+ */
 export interface WebhookJob {
-  /** Stable across retries, so the receiver can deduplicate. */
+  /** Stable across retries, so the receiver can deduplicate; `delivery_id` on the queue. */
   readonly deliveryId: string;
   /** The receiver; `https` only. */
   readonly url: string;
@@ -10,6 +16,8 @@ export interface WebhookJob {
   readonly event: string;
   /** Any JSON value; sent as `data` in the request body. */
   readonly payload: unknown;
+  /** When the job was enqueued, RFC 3339 in UTC; `created_at` on the queue and in the body. */
+  readonly createdAt: string;
 }
 
 /**
@@ -37,8 +45,8 @@ export type DeliveryOutcome =
 /** What one delivery attempt needs besides the job itself. */
 export interface DeliverDeps {
   readonly fetch: typeof globalThis.fetch;
-  /** HMAC key for the `X-Webhook-Signature` header. */
-  readonly signingSecret: string;
+  /** HMAC keys for the `X-Webhook-Signature` header: the current one, then the previous one. */
+  readonly signingSecrets: SigningSecrets;
   /** Timeout of the request, in milliseconds. */
   readonly timeoutMs: number;
   /** Current time in unix seconds, signed into the request. */
@@ -59,36 +67,70 @@ const RETRYABLE_4XX = new Set([
   HTTP_TOO_MANY_REQUESTS,
 ]);
 
-/** Whether a parsed message body has the fields of a {@link WebhookJob}, before the URL check. */
-function hasJobFields(value: unknown): value is WebhookJob {
-  if (
-    typeof value !== 'object'
-    || value === null
-    || !('payload' in value)
-  ) {
-    return false;
-  }
+/** The fields of a job on the queue, in the order the error message lists them. */
+const JOB_FIELDS = [
+  'delivery_id',
+  'url',
+  'event',
+  'created_at',
+  'payload',
+] as const;
 
-  const candidate = value as Record<string, unknown>;
+/** The job as it is written on the queue. */
+type QueuedJob = Record<typeof JOB_FIELDS[number], unknown>;
 
+/** RFC 3339 in UTC: date, time, optional fraction of a second and `Z`. */
+const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+/** The fields of {@link JOB_FIELDS} that are missing, or not a string where one is required. */
+function missingFields(candidate: Record<string, unknown>): string[] {
+  return JOB_FIELDS.filter((field) => field === 'payload'
+    ? !(field in candidate)
+    : typeof candidate[field] !== 'string');
+}
+
+/** Whether a string is an RFC 3339 timestamp in UTC that names a real instant. */
+function isUtcTimestamp(value: string): boolean {
   return (
-    typeof candidate.deliveryId === 'string'
-    && typeof candidate.url === 'string'
-    && typeof candidate.event === 'string'
+    UTC_TIMESTAMP.test(value)
+    && !Number.isNaN(Date.parse(value))
   );
 }
 
 /**
  * Parses and validates a message body taken from the delivery queue.
  *
+ * @remarks
+ * The job is written in snake_case, `{ delivery_id, url, event, created_at, payload }`, and mapped
+ * here to the camelCase {@link WebhookJob}. A job in any other shape, the older camelCase one
+ * included, is refused with the fields it lacks, so the reason in the dead-letter queue says what to
+ * fix.
+ *
  * @throws {@link SyntaxError} when the body is not JSON.
- * @throws {@link TypeError} when a field is missing or the URL is invalid or not `https`.
+ * @throws {@link TypeError} when a field is missing, `created_at` is not RFC 3339 in UTC, or the URL
+ * is invalid or not `https`.
  */
 export function parseJob(raw: string): WebhookJob {
-  const job: unknown = JSON.parse(raw);
+  const parsed: unknown = JSON.parse(raw);
 
-  if (!hasJobFields(job)) {
-    throw new TypeError('job must have deliveryId, url, event and payload');
+  if (
+    typeof parsed !== 'object'
+    || parsed === null
+    || Array.isArray(parsed)
+  ) {
+    throw new TypeError('job must be a JSON object');
+  }
+
+  const missing = missingFields(parsed as Record<string, unknown>);
+
+  if (missing.length > 0) {
+    throw new TypeError(`job must have ${JOB_FIELDS.join(', ')}; missing or not a string: ${missing.join(', ')}`);
+  }
+
+  const job = parsed as QueuedJob & Record<Exclude<keyof QueuedJob, 'payload'>, string>;
+
+  if (!isUtcTimestamp(job.created_at)) {
+    throw new TypeError(`created_at must be RFC 3339 in UTC (2026-12-06T12:00:00Z), got ${job.created_at}`);
   }
 
   const url = new URL(job.url);
@@ -97,7 +139,13 @@ export function parseJob(raw: string): WebhookJob {
     throw new TypeError(`webhook URLs must use https, got ${url.protocol}`);
   }
 
-  return job;
+  return {
+    deliveryId: job.delivery_id,
+    url: job.url,
+    event: job.event,
+    payload: job.payload,
+    createdAt: job.created_at,
+  };
 }
 
 /**
@@ -116,6 +164,7 @@ export async function deliver(
   const body = JSON.stringify({
     id: job.deliveryId,
     event: job.event,
+    created_at: job.createdAt,
     data: job.payload,
   });
 
@@ -138,7 +187,7 @@ export async function deliver(
           'X-Webhook-Event': job.event,
           'X-Webhook-Attempt': String(attempt),
           [SIGNATURE_HEADER]: sign(
-            deps.signingSecret,
+            deps.signingSecrets,
             body,
             timestamp,
           ),

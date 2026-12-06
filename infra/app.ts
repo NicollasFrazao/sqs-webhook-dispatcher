@@ -10,8 +10,14 @@ const env: Environment = {
   ...(process.env.CDK_DEFAULT_REGION && { region: process.env.CDK_DEFAULT_REGION }),
 };
 
+// Set only during a signing key rotation: `cdk deploy -c previousSigningSecretArn=<arn>`.
+const previousSigningSecretArn: unknown = app.node.tryGetContext('previousSigningSecretArn');
+
 new WebhookDispatcherStack(
   app,
   'WebhookDispatcher',
-  { env },
+  {
+    env,
+    ...(typeof previousSigningSecretArn === 'string' && previousSigningSecretArn !== '' && { previousSigningSecretArn }),
+  },
 );

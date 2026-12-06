@@ -12,14 +12,20 @@ scaffoldVersion: "2.0.0"
 
 ## Signature scheme
 
-- Header: `X-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>`.
+- Header: `X-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>`, the format of the
+  [api-conventions](api-conventions.md#outgoing-webhooks), "Outgoing webhooks".
 - Signed content: `${t}.${rawBody}`. The timestamp is inside the MAC, so a receiver can reject old
-  requests without trusting an unsigned header.
-- `verify` (`src/domain/signature.ts`) rejects malformed headers, timestamps more than
-  `toleranceSeconds` (300) away from now, and wrong digests; it compares digests with
-  `timingSafeEqual` after checking their length.
+  requests without trusting an unsigned header. The body is `{ id, event, created_at, data }`.
+- **One `v1` entry per secret.** While a previous secret is configured, the header is
+  `t=<t>,v1=<current>,v1=<previous>`: the same scheme over the same content, once per key.
+- `verify` (`src/domain/signature.ts`) rejects malformed headers (including one with more than one
+  `t`), timestamps more than `toleranceSeconds` (300) away from now, and headers where **no** `v1`
+  entry matches; it reads every `v1` entry, compares each with `timingSafeEqual` after checking its
+  length, and compares all of them, whichever matched.
 - `v1` is a contract with every receiver. A new algorithm or signed content is a new `v2` part,
   sent next to `v1` during a migration, never a change to `v1`.
+- `test/fixtures/signed-request.json` is a request signed with two secrets; any receiver, in this
+  repository or another service, tests its verification against it.
 
 ## Secrets
 
@@ -27,12 +33,17 @@ scaffoldVersion: "2.0.0"
   stack is deleted, so receivers do not silently start failing verification after a redeploy.
 - The function reads it with `GetSecretValue` once per container (`cachedSigningSecret`). It is
   never logged and never put in the environment.
-- Rotation is manual today (see [tech-debt.md](tech-debt.md)).
+- **Rotation with overlap.** An optional previous key (`SIGNING_SECRET_PREVIOUS_ARN`, a separate
+  secret passed with `cdk deploy -c previousSigningSecretArn=<arn>`) is read and cached like the
+  current one (`cachedSigningSecrets`), and every request is signed with both. The stack grants read
+  on that one secret only while it is set. The steps are in the README, "Rotating the signing key".
+- Because keys are cached per container, changing a secret's value takes effect only in new
+  containers; the rotation recycles them with a configuration update.
 
 ## IAM and data
 
 - Least privilege by CDK grants: consume the delivery queue, send to the dead-letter queue, read the
-  one secret. Nothing else.
+  signing secret (and the previous one, during a rotation). Nothing else.
 - Both queues use SQS-managed server-side encryption (SSE-SQS), stated in the stack.
 - Payloads are customer data: never logged. Logs carry ids, event names, statuses and reasons.
 
@@ -47,7 +58,6 @@ scaffoldVersion: "2.0.0"
 - **SSRF**: anyone allowed to `SendMessage` can make the function POST to any `https` URL,
   including private addresses if the function ever runs in a VPC. Today it runs outside a VPC.
   Access to the queue is the control.
-- No signing key rotation with overlap (`v1` with two keys).
 
 ## Static checks
 

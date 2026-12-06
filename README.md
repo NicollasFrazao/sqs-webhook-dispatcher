@@ -37,7 +37,38 @@ Each SQS record is one delivery attempt, and its outcome decides what happens to
 - **Never lose a message.** If moving a message to the dead-letter queue fails, it stays on the main queue. The queue's own redrive policy (`maxReceiveCount = MAX_ATTEMPTS + 2`) catches anything that keeps crashing the function.
 - **Bounded pressure.** The event source runs at most 10 concurrent invocations, so a large backlog does not turn into a flood against the receivers.
 - **Signed and replay-resistant.** Every request carries an HMAC-SHA256 signature over the timestamp and the body. The key lives in Secrets Manager and is read once per container.
+- **Rotation without downtime.** While a previous key is configured, every request is signed with both, and `verify` accepts the request when either signature matches.
 - **Idempotency is the receiver's job, and made easy.** Retries mean at-least-once delivery, so every attempt of the same job carries the same `X-Webhook-Id`.
+
+## Enqueuing a delivery (the job)
+
+The message body on the delivery queue is the **job**, in snake_case:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `delivery_id` | string | Stable across retries; sent as `id` and `X-Webhook-Id`, so the receiver can deduplicate |
+| `url` | string | The receiver; `https` only |
+| `event` | string | Event name, `<resource>.<status>` (for example `order.paid`); sent as `event` and `X-Webhook-Event` |
+| `created_at` | string | When the job was enqueued, RFC 3339 in UTC with a `Z` (`2026-12-06T12:00:00Z`); sent as `created_at` |
+| `payload` | any JSON | Sent as `data` |
+
+```ts
+import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { randomUUID } from 'node:crypto';
+
+await new SQSClient({}).send(new SendMessageCommand({
+  QueueUrl: process.env.WEBHOOK_QUEUE_URL,
+  MessageBody: JSON.stringify({
+    delivery_id: randomUUID(),
+    url: 'https://customer.example/hooks',
+    event: 'order.paid',
+    created_at: new Date().toISOString(),
+    payload: { order_id: 'A-1001', total: 42 },
+  }),
+}));
+```
+
+A job that is not valid JSON, lacks a field, has a `created_at` that is not RFC 3339 in UTC or a URL that is not `https` goes straight to the dead-letter queue, with the reason in its `reason` attribute. That includes a job in the older camelCase shape (`deliveryId`, `payload`, without `created_at`): its reason names the missing fields, `missing or not a string: delivery_id, created_at`.
 
 ## The request your customers receive
 
@@ -47,12 +78,22 @@ Content-Type: application/json
 X-Webhook-Id: 0b9c6a3e-6f5d-4b8e-9a43-2a1f0c7d9e11
 X-Webhook-Event: order.paid
 X-Webhook-Attempt: 2
-X-Webhook-Signature: t=1793548375,v1=5f2b…c9a1
+X-Webhook-Signature: t=1796558400,v1=4a47…c0b5
 
-{"id":"0b9c6a3e-6f5d-4b8e-9a43-2a1f0c7d9e11","event":"order.paid","data":{"orderId":"A-1001","total":42}}
+{"id":"0b9c6a3e-6f5d-4b8e-9a43-2a1f0c7d9e11","event":"order.paid","created_at":"2026-12-06T12:00:00Z","data":{"order_id":"A-1001","total":42}}
 ```
 
-Verifying it on the receiving side (Node.js, using this repository's `verify`):
+The body is always `{ id, event, created_at, data }`, the request format of the [api-conventions](.context/docs/api-conventions.md#outgoing-webhooks) that every service of the portfolio sends. `X-Webhook-Signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`; during a secret rotation it carries one `v1` entry per secret, current first:
+
+```http
+X-Webhook-Signature: t=1796558400,v1=4a47…c0b5,v1=13cd…aa4b
+```
+
+[`test/fixtures/signed-request.json`](test/fixtures/signed-request.json) is a complete request signed that way, with both secrets, for testing a receiver written in any language.
+
+### Verifying it
+
+On the receiving side (Node.js, using this repository's `verify`):
 
 ```ts
 import { verify } from './src/domain/signature.js';
@@ -65,33 +106,39 @@ app.post('/hooks', express.text({ type: 'application/json' }), (req, res) => {
 });
 ```
 
-The signature is computed over the raw body, so verify before parsing the JSON. Signatures older than five minutes are rejected.
+The signature is computed over the raw body, so verify before parsing the JSON. A receiver in another language does the same:
 
-## Enqueuing a delivery
+1. Split the header on `,`; take the single `t` entry and every `v1` entry.
+2. Refuse the request when `t` is more than five minutes away from now.
+3. Compute the hex HMAC-SHA256 of `<t>.<raw body>` with your secret.
+4. Accept the request when **any** `v1` entry equals it, comparing in constant time. Checking only the first or the last entry breaks during a rotation.
 
-```ts
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
-import { randomUUID } from 'node:crypto';
+### Rotating the signing key
 
-await new SQSClient({}).send(new SendMessageCommand({
-  QueueUrl: process.env.WEBHOOK_QUEUE_URL,
-  MessageBody: JSON.stringify({
-    deliveryId: randomUUID(),
-    url: 'https://customer.example/hooks',
-    event: 'order.paid',
-    payload: { orderId: 'A-1001', total: 42 },
-  }),
-}));
-```
+The key is cached once per container, and an optional previous key (`SIGNING_SECRET_PREVIOUS_ARN`) makes every request carry a second `v1` entry. Receivers switch at their own pace, without a window where requests fail:
 
-Only `https` URLs are accepted.
+1. **Keep the old key.** Copy the current value of the stack's signing secret into a new secret:
+   ```bash
+   aws secretsmanager create-secret --name webhook-signing-previous \
+     --secret-string "$(aws secretsmanager get-secret-value --secret-id <SigningSecretArn> --query SecretString --output text)"
+   ```
+2. **Sign with both.** Deploy with that secret's complete ARN: `npx cdk deploy -c previousSigningSecretArn=<arn>`. Every request now carries two `v1` entries (identical until the next step).
+3. **Change the current key**, then recycle the containers so none keeps the old value cached:
+   ```bash
+   aws secretsmanager put-secret-value --secret-id <SigningSecretArn> \
+     --secret-string "$(aws secretsmanager get-random-password --password-length 48 --exclude-punctuation --query RandomPassword --output text)"
+   aws lambda update-function-configuration --function-name <dispatcher function> --description "signing key rotated"
+   ```
+   Every request is now signed `v1=<new>,v1=<old>`; receivers on either key accept it.
+4. **Move the receivers** to the new key, each when it is ready.
+5. **Stop sending the old key.** Deploy without the context value (`npx cdk deploy`), so requests carry one entry again, and delete the `webhook-signing-previous` secret.
 
 ## Project layout
 
 ```
 src/
   domain/backoff.ts     exponential backoff with full jitter
-  domain/signature.ts   HMAC signing and verification
+  domain/signature.ts   HMAC signing (one v1 entry per secret) and verification
   domain/delivery.ts    job parsing and one delivery attempt → outcome
   dispatcher.ts         SQS batch handling: retry, dead-letter, partial failures
   adapters/aws.ts       the queue port on SQS, the signing secret from Secrets Manager
@@ -100,6 +147,7 @@ src/
 infra/
   stack.ts              CDK stack: queues, function, secret, alarm
 test/                   Vitest unit tests and CDK template assertions
+  fixtures/             a signed request, reusable by any receiver's tests
 .context/               context base for people and coding agents (start at .context/docs/README.md)
 ```
 
@@ -126,6 +174,7 @@ Configuration (environment variables of the function, set by the stack):
 | `BACKOFF_BASE_SECONDS` | `30` | Ceiling of the first retry delay |
 | `BACKOFF_MAX_SECONDS` | `3600` | Largest delay between attempts |
 | `REQUEST_TIMEOUT_MS` | `10000` | Timeout of each request to the receiver |
+| `SIGNING_SECRET_PREVIOUS_ARN` | unset | Secret holding the key from before a rotation; while set, every request carries a second `v1` entry. Set by `cdk deploy -c previousSigningSecretArn=<arn>` |
 
 ## Possible next steps
 

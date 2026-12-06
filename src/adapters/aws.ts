@@ -2,6 +2,7 @@ import { GetSecretValueCommand, type SecretsManagerClient } from '@aws-sdk/clien
 import { ChangeMessageVisibilityCommand, SendMessageCommand, type SQSClient } from '@aws-sdk/client-sqs';
 
 import type { QueuePort } from '../dispatcher.js';
+import type { SigningSecrets } from '../domain/signature.js';
 
 /** SQS message attributes hold at most this much of the reason; the rest is in the logs. */
 const MAX_REASON_LENGTH = 1024;
@@ -96,5 +97,56 @@ export function cachedSigningSecret(
       });
 
     return cached;
+  };
+}
+
+/** The secrets {@link cachedSigningSecrets} reads. */
+export interface SigningSecretArns {
+  /** The key every request is signed with. */
+  readonly current: string;
+  /** The key before a rotation; while it is set, every request carries a second `v1` entry. */
+  readonly previous?: string;
+}
+
+/**
+ * Reads the current signing key and, during a rotation, the previous one, each cached once per
+ * container like {@link cachedSigningSecret}.
+ *
+ * @returns A function that resolves to the keys, current first, and rejects when either cannot be
+ * read.
+ */
+export function cachedSigningSecrets(
+  secrets: Pick<SecretsManagerClient, 'send'>,
+  arns: SigningSecretArns,
+): () => Promise<SigningSecrets> {
+  const current = cachedSigningSecret(
+    secrets,
+    arns.current,
+  );
+
+  const previous = arns.previous === undefined
+    ? undefined
+    : cachedSigningSecret(
+        secrets,
+        arns.previous,
+      );
+
+  return async () => {
+    if (previous === undefined) {
+      return [await current()];
+    }
+
+    const [
+      currentKey,
+      previousKey,
+    ] = await Promise.all([
+      current(),
+      previous(),
+    ]);
+
+    return [
+      currentKey,
+      previousKey,
+    ];
   };
 }

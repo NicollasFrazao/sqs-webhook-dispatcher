@@ -17,7 +17,8 @@ dead-letter queue with the reason attached and an alarm watching it.
 
 ## Who uses it
 
-- **Senders**: the application that enqueues jobs (`deliveryId`, `url`, `event`, `payload`). It never
+- **Senders**: the application that enqueues jobs in snake_case
+  (`delivery_id`, `url`, `event`, `created_at`, `payload`). It never
   waits for the receiver and never retries by itself.
 - **Receivers**: the customers' endpoints. They get a signed `POST` with stable `X-Webhook-Id`
   across retries, verify it with `verify` (shipped in `src/domain/signature.ts`) and deduplicate.

@@ -44,6 +44,20 @@ describe('loadSettings', () => {
     });
   });
 
+  it('reads the previous signing secret while a rotation is under way', () => {
+    expect(loadSettings({
+      ...required,
+      SIGNING_SECRET_PREVIOUS_ARN: 'arn:previous',
+    }).signingSecretPreviousArn).toBe('arn:previous');
+  });
+
+  it('treats an empty previous signing secret as unset', () => {
+    expect(loadSettings({
+      ...required,
+      SIGNING_SECRET_PREVIOUS_ARN: '',
+    })).not.toHaveProperty('signingSecretPreviousArn');
+  });
+
   it.each(Object.keys(required))('fails the cold start without %s', (name) => {
     const environment: Record<string, string | undefined> = {
       ...required,

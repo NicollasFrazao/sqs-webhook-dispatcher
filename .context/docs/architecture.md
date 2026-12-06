@@ -15,11 +15,11 @@ scaffoldVersion: "2.0.0"
 ```
 src/domain/          pure rules, Node built-ins only
   backoff.ts         retryDelaySeconds: exponential backoff with full jitter, clamped to 12 h
-  signature.ts       sign / verify: HMAC-SHA256 over `${timestamp}.${body}`
-  delivery.ts        parseJob (validation) and deliver (one signed POST → DeliveryOutcome)
+  signature.ts       sign / verify: HMAC-SHA256 over `${timestamp}.${body}`, one v1 entry per secret
+  delivery.ts        parseJob (snake_case job → WebhookJob) and deliver (one signed POST → DeliveryOutcome)
 src/dispatcher.ts    createDispatcher: one SQS batch → partial batch failures
 src/adapters/        the outside world behind the dispatcher's interfaces
-  aws.ts             createSqsQueue (QueuePort on SQS), cachedSigningSecret (Secrets Manager)
+  aws.ts             createSqsQueue (QueuePort on SQS), cachedSigningSecret(s) (Secrets Manager)
   config.ts          loadSettings: environment → Settings
 src/handler.ts       composition root: the only module that reads process.env and creates clients
 infra/
@@ -52,7 +52,23 @@ encode them):
 3. If setting the retry delay fails, the record is **still** reported as failed; it comes back after
    the queue's default visibility timeout instead of the backoff delay.
 4. A record is handled on its own: one bad record never fails the whole batch.
-5. The signing secret is read once per container; a failed read is not cached.
+5. The signing secrets (the current one and, during a rotation, the previous one) are read once per
+   container; a failed read is not cached, and fails the batch so every record comes back.
+
+## The job and the request
+
+Both follow the [api-conventions](api-conventions.md); this repository has no HTTP API of its own.
+
+- **The job** is written in snake_case, `{ delivery_id, url, event, created_at, payload }`.
+  `parseJob` is the only place that knows those names: it validates them and maps the job to the
+  camelCase `WebhookJob`. A job in any other shape, the older camelCase one included, throws, and the
+  dispatcher dead-letters it with `invalid job: …` as the reason.
+- **The request** body is `{ id, event, created_at, data }`, with `created_at` copied from the job, so
+  every attempt of a delivery carries the time it was enqueued, not the time of the attempt.
+- **The signature** has one `v1` entry per signing secret, current first. `createDispatcher` gets the
+  secrets as `signingSecrets: () => Promise<SigningSecrets>`; `cachedSigningSecrets` adds the previous
+  secret only when `SIGNING_SECRET_PREVIOUS_ARN` is set. `verify` accepts a request when any entry
+  matches, so a receiver keeps working through a rotation (README, "Rotating the signing key").
 
 ## Why retries use the visibility timeout
 
@@ -76,4 +92,7 @@ function before it can decide.
 - Function: Node.js 22, arm64, 256 MB, 30 s timeout, ESM bundle with source maps; event source with
   batches of 10, 1 s batching window, `reportBatchItemFailures` and maximum concurrency 10.
 - Signing secret: generated 48-character key, retained when the stack is deleted.
-- IAM by grants only: consume the delivery queue, send to the dead-letter queue, read the secret.
+- Previous signing secret, during a rotation only: the `previousSigningSecretArn` prop (CDK context
+  `previousSigningSecretArn`) imports an existing secret by its complete ARN, sets
+  `SIGNING_SECRET_PREVIOUS_ARN` and grants read on it. The stack does not create it.
+- IAM by grants only: consume the delivery queue, send to the dead-letter queue, read the secret(s).
