@@ -43,10 +43,35 @@ and `infra/`. Excluded, with the reason in `vitest.config.ts`: the two entry poi
 
 Measured on 2026-11-01: statements 99.3%, branches 91.8%, functions 96.3%, lines 99.3%.
 
-## Rules
+## Conventions
 
-- Arrange, act, assert, with a blank line between them. Names describe behaviour ("dead-letters
-  after the last attempt"), not methods.
-- No real timers or sleeps: inject `nowSeconds` and `random`.
+- **Files mirror the code**: one test file per source module, named after it with `.test.ts`, in the
+  flat `test/` folder (`src/domain/backoff.ts` → `test/backoff.test.ts`, `src/adapters/aws.ts` →
+  `test/aws.test.ts`, `infra/stack.ts` → `test/stack.test.ts`). The tooling tests sit next to their
+  code instead (`eslint-rules/*.test.mjs`, `scripts/context-surfaces.test.mjs`). The two entry points
+  have no test file, for the reason in "Coverage".
+- A test names the behaviour, not the method: "dead-letters after the last attempt", not "deliver
+  returns retry".
+- **Arrange, act, assert**: three blocks separated by a blank line, one act per test, and one reason
+  to fail.
+- **Fakes over mocks.** A port is replaced by a fake built in the test file, never by an AWS SDK mock:
+  a `QueuePort` whose `delay` and `deadLetter` are `vi.fn()` resolving to `undefined`
+  (`setup()` in `test/dispatcher.test.ts`), a client whose `send` records the command
+  (`fakeClient()` in `test/aws.test.ts`), a `fetch` that resolves to a real `Response`
+  (`respond()` in `test/delivery.test.ts`). Assert on a `vi.fn()` only when the interaction is what
+  the test is about (a message dead-lettered, a visibility not changed), not to supply data.
+- **Builders with valid defaults.** Test data comes from the small builders at the top of each test
+  file, so a test states only what it is about: `record(body, attempt, id)` builds an `SQSRecord`
+  with its `ApproximateReceiveCount`, `setup(status, overrides)` a dispatcher wired with fakes,
+  `deps(fetch)` the dependencies of `deliver`, and the `job` constant a valid `WebhookJob`. A helper
+  used by a second file moves to a shared module under `test/` instead of being copied.
+- **Time and randomness are injected**, never read from the system in the domain: `deliver` takes
+  `nowSeconds` (tests pass `() => 1_800_000_000`), `verify` takes a `nowSeconds` option,
+  `retryDelaySeconds` and the dispatcher take `random` (tests pass `() => 0.5` or a fixed bound). No
+  real timers, no sleeps.
+- **Limits that keep the suite fast and deterministic**: a unit test has no network, disk, AWS
+  account or random source it does not control; the stack test disables esbuild bundling; a test that
+  needs more than Vitest's default 5 s timeout sets it explicitly and says why. The suite has no
+  property-based tests; one that is added sets its number of runs and seed, so a failure reproduces.
 - A test for a bug fails without the fix (try it before committing).
 - Magic numbers and repeated strings are allowed in tests; they are the readable form of a case.

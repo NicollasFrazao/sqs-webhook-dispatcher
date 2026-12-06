@@ -3,6 +3,9 @@
 One file per decision that shaped the code and would be expensive to reverse. Each says what was
 decided, what else was considered, and what it costs. A superseded record stays, marked as such.
 
+New records copy [TEMPLATE.md](TEMPLATE.md), take the next number, and add their row here in the
+same pull request.
+
 | # | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-retry-with-visibility-timeout.md) | Space retries with the message's visibility timeout and partial batch failures | Accepted |

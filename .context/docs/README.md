@@ -47,7 +47,7 @@ Two more readings, each with the moment it applies:
 Playbooks tailored to this repository, for agents that support them:
 
 - [`agents/code-reviewer.md`](/.context/agents/code-reviewer.md), [`agents/devops-specialist.md`](/.context/agents/devops-specialist.md), [`agents/test-writer.md`](/.context/agents/test-writer.md)
-- [`skills/code-review`](/.context/skills/code-review/SKILL.md), [`skills/commit-message`](/.context/skills/commit-message/SKILL.md), [`skills/test-generation`](/.context/skills/test-generation/SKILL.md)
+- [`skills/code-review`](/.context/skills/code-review/SKILL.md), [`skills/commit-message`](/.context/skills/commit-message/SKILL.md), [`skills/context-refresh`](/.context/skills/context-refresh/SKILL.md), [`skills/test-generation`](/.context/skills/test-generation/SKILL.md)
 
 ## Repository map
 
