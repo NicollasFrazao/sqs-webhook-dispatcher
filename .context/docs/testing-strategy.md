@@ -31,6 +31,10 @@ Everything runs offline in a few seconds: no AWS account, no LocalStack, no netw
 - **Adapters** (`test/aws.test.ts`, `test/config.test.ts`): a fake client whose `send` records the
   command; assert on the command class and its `input`. No `aws-sdk-client-mock`: the adapters only
   build commands.
+- **Fixtures** (`test/fixtures/`): `signed-request.json` is a request signed with a current and a
+  previous secret. `test/signature.test.ts` proves `sign` produces it byte for byte and `verify`
+  accepts it with either secret; other services copy it to test their receivers, so it changes only
+  with the request contract.
 - **Stack** (`test/stack.test.ts`): `Template.fromStack` with bundling disabled through the
   `aws:cdk:bundling-stacks` context, asserting on the CloudFormation that matters (event source
   mapping, redrive, environment, alarm, IAM, encryption).

@@ -2,7 +2,7 @@ import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { ChangeMessageVisibilityCommand, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { describe, expect, it, vi } from 'vitest';
 
-import { cachedSigningSecret, createSqsQueue } from '../src/adapters/aws.js';
+import { cachedSigningSecret, cachedSigningSecrets, createSqsQueue } from '../src/adapters/aws.js';
 
 const urls = {
   queueUrl: 'https://sqs.example/queue',
@@ -147,5 +147,71 @@ describe('cachedSigningSecret', () => {
 
     await expect(secret()).rejects.toThrow('throttled');
     expect(await secret()).toBe('k3y');
+  });
+});
+
+describe('cachedSigningSecrets', () => {
+  /** A client that answers each secret ARN with its own value, counting the reads. */
+  function secretsClient(values: Record<string, string>) {
+    const send = vi.fn((command: GetSecretValueCommand) => Promise.resolve({
+      SecretString: values[command.input.SecretId ?? ''],
+    }));
+
+    return {
+      send,
+      client: { send } as never,
+    };
+  }
+
+  it('returns only the current key without a previous secret', async () => {
+    const { client } = secretsClient({ 'arn:current': 'new-key' });
+
+    const secrets = cachedSigningSecrets(
+      client,
+      { current: 'arn:current' },
+    );
+
+    expect(await secrets()).toEqual(['new-key']);
+  });
+
+  it('returns the current key, then the previous one, each read once', async () => {
+    const {
+      send,
+      client,
+    } = secretsClient({
+      'arn:current': 'new-key',
+      'arn:previous': 'old-key',
+    });
+
+    const secrets = cachedSigningSecrets(
+      client,
+      {
+        current: 'arn:current',
+        previous: 'arn:previous',
+      },
+    );
+
+    await secrets();
+
+    expect(await secrets()).toEqual([
+      'new-key',
+      'old-key',
+    ]);
+
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects when the previous secret cannot be read', async () => {
+    const { client } = secretsClient({ 'arn:current': 'new-key' });
+
+    const secrets = cachedSigningSecrets(
+      client,
+      {
+        current: 'arn:current',
+        previous: 'arn:previous',
+      },
+    );
+
+    await expect(secrets()).rejects.toThrow('signing secret is empty');
   });
 });

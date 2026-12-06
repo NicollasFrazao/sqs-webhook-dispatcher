@@ -12,8 +12,9 @@ scaffoldVersion: "2.0.0"
 
 | Term | Meaning |
 | --- | --- |
-| **Job** | One webhook to deliver: the JSON body of a message on the delivery queue (`WebhookJob`). |
-| **Delivery** | The job's journey from enqueue to delivered or given up; identified by `deliveryId`, stable across retries. |
+| **Job** | One webhook to deliver: the JSON body of a message on the delivery queue, in snake_case on the queue and `WebhookJob` in the code. |
+| **Delivery** | The job's journey from enqueue to delivered or given up; identified by `delivery_id` (`deliveryId` in the code), stable across retries. |
+| **Created at** | When the job was enqueued (`created_at`, RFC 3339 in UTC); copied into every request of the delivery. |
 | **Attempt** | One POST to the receiver. Number 1 is the first; it equals the message's `ApproximateReceiveCount`. |
 | **Outcome** | What one attempt produced: `delivered`, `retry` or `rejected` (`DeliveryOutcome`). |
 | **Receiver** | The customer's endpoint that gets the POST. |
@@ -27,6 +28,8 @@ scaffoldVersion: "2.0.0"
 | **Visibility timeout** | How long SQS hides a received message; changed per message to space retries. |
 | **Redrive policy** | The queue's own move to the DLQ after `maxReceiveCount` receives; a safety net here. |
 | **Signing secret** | The HMAC key in Secrets Manager shared with receivers. |
+| **Previous signing secret** | The key from before a rotation (`SIGNING_SECRET_PREVIOUS_ARN`); while it is set, every request carries a second `v1` entry signed with it. |
+| **Rotation** | Replacing the signing secret while signing with both the new and the previous one, so receivers switch without failed requests. |
 | **Tolerance** | How old a signature `verify` still accepts (300 s by default). |
 
 ## Abbreviations allowed in names

@@ -1,7 +1,7 @@
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SQSClient } from '@aws-sdk/client-sqs';
 
-import { cachedSigningSecret, createSqsQueue } from './adapters/aws.js';
+import { cachedSigningSecrets, createSqsQueue } from './adapters/aws.js';
 import { loadSettings } from './adapters/config.js';
 import { createDispatcher } from './dispatcher.js';
 
@@ -14,9 +14,12 @@ const settings = loadSettings(process.env);
 export const handler = createDispatcher({
   config: settings.dispatcher,
   fetch: globalThis.fetch,
-  signingSecret: cachedSigningSecret(
+  signingSecrets: cachedSigningSecrets(
     new SecretsManagerClient({}),
-    settings.signingSecretArn,
+    {
+      current: settings.signingSecretArn,
+      ...(settings.signingSecretPreviousArn !== undefined && { previous: settings.signingSecretPreviousArn }),
+    },
   ),
   queue: createSqsQueue(
     new SQSClient({}),
