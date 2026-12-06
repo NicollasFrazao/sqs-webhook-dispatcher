@@ -24,6 +24,11 @@ const ALARM_PERIOD_MINUTES = 5;
 export interface WebhookDispatcherStackProps extends StackProps {
   /** Attempts before a delivery goes to the dead-letter queue. */
   readonly maxAttempts?: number;
+  /**
+   * Complete ARN of a secret holding the signing key from before a rotation. While it is set, every
+   * request carries a second `v1` entry signed with it; the README describes the rotation.
+   */
+  readonly previousSigningSecretArn?: string;
 }
 
 /**
@@ -114,6 +119,9 @@ export class WebhookDispatcherStack extends Stack {
           DEAD_LETTER_QUEUE_URL: deadLetterQueue.queueUrl,
           SIGNING_SECRET_ARN: signingSecret.secretArn,
           MAX_ATTEMPTS: String(maxAttempts),
+          ...(props.previousSigningSecretArn !== undefined && {
+            SIGNING_SECRET_PREVIOUS_ARN: props.previousSigningSecretArn,
+          }),
         },
         bundling: {
           format: OutputFormat.ESM,
@@ -139,6 +147,14 @@ export class WebhookDispatcherStack extends Stack {
     queue.grantConsumeMessages(dispatcher);
     deadLetterQueue.grantSendMessages(dispatcher);
     signingSecret.grantRead(dispatcher);
+
+    if (props.previousSigningSecretArn !== undefined) {
+      Secret.fromSecretCompleteArn(
+        this,
+        'PreviousSigningSecret',
+        props.previousSigningSecretArn,
+      ).grantRead(dispatcher);
+    }
 
     new Alarm(
       this,

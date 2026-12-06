@@ -9,6 +9,8 @@ export interface Settings {
   readonly deadLetterQueueUrl: string;
   /** Secrets Manager secret holding the HMAC key. */
   readonly signingSecretArn: string;
+  /** The secret that held the key before a rotation; set only while the rotation is under way. */
+  readonly signingSecretPreviousArn?: string;
 }
 
 const DEFAULT_MAX_ATTEMPTS = '8';
@@ -47,11 +49,14 @@ export function loadSettings(environment: NodeJS.ProcessEnv): Settings {
   const queueUrl = read('QUEUE_URL');
   const deadLetterQueueUrl = read('DEAD_LETTER_QUEUE_URL');
   const signingSecretArn = read('SIGNING_SECRET_ARN');
+  // Optional, and an empty value counts as unset so a deploy can clear it.
+  const signingSecretPreviousArn = environment.SIGNING_SECRET_PREVIOUS_ARN ?? '';
 
   return {
     queueUrl,
     deadLetterQueueUrl,
     signingSecretArn,
+    ...(signingSecretPreviousArn !== '' && { signingSecretPreviousArn }),
     dispatcher: {
       maxAttempts: Number(read(
         'MAX_ATTEMPTS',

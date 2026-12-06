@@ -2,6 +2,7 @@ import type { SQSBatchItemFailure, SQSBatchResponse, SQSEvent, SQSRecord } from 
 
 import { type BackoffPolicy, retryDelaySeconds } from './domain/backoff.js';
 import { type DeliverDeps, type WebhookJob, deliver, parseJob } from './domain/delivery.js';
+import type { SigningSecrets } from './domain/signature.js';
 
 /** Retry budget and timing of the dispatcher, read from the function's environment. */
 export interface DispatcherConfig {
@@ -31,8 +32,11 @@ export interface QueuePort {
 export interface DispatcherDeps {
   readonly config: DispatcherConfig;
   readonly queue: QueuePort;
-  /** Called once per batch; the caller decides how to cache it. */
-  readonly signingSecret: () => Promise<string>;
+  /**
+   * The keys every request is signed with, current first; called once per batch, and the caller
+   * decides how to cache them.
+   */
+  readonly signingSecrets: () => Promise<SigningSecrets>;
   readonly fetch: typeof globalThis.fetch;
   /** Current time in unix seconds. */
   readonly nowSeconds?: () => number;
@@ -62,11 +66,11 @@ export function createDispatcher(deps: DispatcherDeps): (event: SQSEvent) => Pro
   const log = deps.log ?? defaultLog;
 
   return async (event) => {
-    const secret = await deps.signingSecret();
+    const signingSecrets = await deps.signingSecrets();
 
     const deliverDeps: DeliverDeps = {
       fetch: deps.fetch,
-      signingSecret: secret,
+      signingSecrets,
       timeoutMs: deps.config.requestTimeoutMs,
       nowSeconds,
     };

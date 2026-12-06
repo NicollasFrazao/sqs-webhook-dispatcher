@@ -29,8 +29,12 @@ scaffoldVersion: "2.0.0"
 - **Delays.** Whole seconds, within `SQS_MAX_VISIBILITY_SECONDS`. A receiver's `Retry-After` does not
   go through `retryDelaySeconds` and is not clamped today (TD-08 in
   [tech-debt.md](../docs/tech-debt.md)).
-- **The request contract.** Headers, body shape (`id`, `event`, `data`) and `t=…,v1=…` are what
-  receivers verify. Any change there is a `!` commit and needs a new signature version.
+- **The request contract.** Headers, body shape (`id`, `event`, `created_at`, `data`) and
+  `t=…,v1=…[,v1=…]` are what receivers verify, as the
+  [api-conventions](../docs/api-conventions.md#outgoing-webhooks) fix them. A change to the signed
+  content or algorithm is a `!` commit and needs a new signature version; `verify` must keep accepting
+  a request when any `v1` entry matches.
+- **The job contract.** The queue message is snake_case and only `parseJob` knows its names.
 - **Secrets and payloads in logs.** Neither may appear in a `log({...})` entry.
 - **Infrastructure.** `maxReceiveCount` above `MAX_ATTEMPTS`; queue visibility at least six times the
   function timeout; grants instead of hand-written policies; named numbers.

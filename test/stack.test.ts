@@ -52,6 +52,29 @@ describe('WebhookDispatcherStack', () => {
     );
   });
 
+  it('has no previous signing secret outside a rotation', () => {
+    const functions = JSON.stringify(template.findResources('AWS::Lambda::Function'));
+
+    expect(functions).not.toContain('SIGNING_SECRET_PREVIOUS_ARN');
+  });
+
+  it('passes the previous signing secret to the function and lets it read it during a rotation', () => {
+    const previousSigningSecretArn = 'arn:aws:secretsmanager:us-east-1:123456789012:secret:signing-previous-AbCdEf';
+
+    const rotating = Template.fromStack(new WebhookDispatcherStack(
+      new App({ context: { 'aws:cdk:bundling-stacks': [] } }),
+      'Rotating',
+      { previousSigningSecretArn },
+    ));
+
+    rotating.hasResourceProperties(
+      'AWS::Lambda::Function',
+      { Environment: { Variables: Match.objectLike({ SIGNING_SECRET_PREVIOUS_ARN: previousSigningSecretArn }) } },
+    );
+
+    expect(JSON.stringify(rotating.findResources('AWS::IAM::Policy'))).toContain(previousSigningSecretArn);
+  });
+
   it('alarms as soon as anything lands in the dead-letter queue', () => {
     template.hasResourceProperties(
       'AWS::CloudWatch::Alarm',
