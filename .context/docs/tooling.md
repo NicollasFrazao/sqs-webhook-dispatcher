@@ -14,7 +14,7 @@ scaffoldVersion: "2.0.0"
 
 | Script | What it runs | Catches |
 | --- | --- | --- |
-| `lint` | `eslint . --max-warnings 0` | type-aware errors, sonarjs bugs and smells, unused code, complexity, missing TSDoc, layout |
+| `lint` | `eslint . --max-warnings 0` | type-aware errors, sonarjs bugs and smells, unused code, complexity, missing or uninformative doc comments, `TODO` without an issue, layout |
 | `typecheck` | `tsc --noEmit` | type errors, strict mode, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
 | `check:architecture` | `depcruise src infra test` | layer violations, cycles, orphans, unresolvable imports, devDependencies in `src/` |
 | `check:unused` | `knip` | unused files, exports, types and dependencies |
@@ -31,14 +31,18 @@ scaffoldVersion: "2.0.0"
   `cognitive-complexity` (15), `no-unused-function-argument`, `no-duplicate-string` (threshold 3),
   `no-collapsible-if`, `prefer-immediate-return`, `no-commented-code`, `no-inconsistent-returns`,
   `no-variable-usage-before-declaration`. From `recommended`: `no-unused-vars`, `unused-import`,
-  `no-dead-store`, `no-identical-functions`, `no-redundant-jump`, `todo-tag`, `fixme-tag` and the
-  AWS CDK security rules (`aws-sqs-unencrypted-queue` and friends).
-- `eslint-plugin-jsdoc` (`recommended-typescript-error`, `require-jsdoc` on exports,
-  `require-throws`, tag order, one blank line after the summary).
+  `no-dead-store`, `no-identical-functions`, `no-redundant-jump` and the AWS CDK security rules
+  (`aws-sqs-unencrypted-queue` and friends). `todo-tag` and `fixme-tag` are off: they reject a
+  `TODO` even when it names its issue, which `local/todo-with-issue` requires instead.
+- `eslint-plugin-jsdoc` (`recommended-typescript-error`, `require-jsdoc` on exports, public methods
+  and constructors, `require-description` and `require-description-complete-sentence` (one complete
+  sentence per summary and tag description), `informative-docs` (a summary that only repeats the
+  name), `require-throws`, tag order with `@deprecated` last, one blank line after the summary).
 - `@stylistic`: indentation, quotes, semicolons, trailing commas, line length 120, one statement
   per line, blank lines around multi-line blocks.
 - Local rules in `eslint-rules/`, each with RuleTester tests: `one-per-line`,
-  `multiline-if-condition`, `block-multiline`, `jsdoc-tag-spacing`.
+  `multiline-if-condition`, `block-multiline`, `jsdoc-tag-spacing`, `todo-with-issue` (a `TODO` or
+  `FIXME` reads `TODO(#N): ...`; also on the `.js` / `.mjs` tooling).
 - Core: `max-depth` 3, `@typescript-eslint/max-params` 4, `id-length` 2, `curly`, `eqeqeq`,
   `@typescript-eslint/no-magic-numbers` (off in tests).
 

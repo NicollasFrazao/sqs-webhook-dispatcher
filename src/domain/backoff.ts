@@ -10,7 +10,7 @@ export interface BackoffPolicy {
 export const SQS_MAX_VISIBILITY_SECONDS = 43_200;
 
 /**
- * Retry delay for a failed delivery, using exponential backoff with "full jitter".
+ * Computes the retry delay of a failed delivery, using exponential backoff with "full jitter".
  *
  * @remarks
  * The ceiling doubles with every attempt (base, 2·base, 4·base…) up to `maxSeconds`, and the
@@ -26,7 +26,7 @@ export const SQS_MAX_VISIBILITY_SECONDS = 43_200;
  *
  * @returns Whole seconds to wait before the next attempt.
  *
- * @throws {@link RangeError} when `attempt` is not a positive integer.
+ * @throws {@link RangeError} When `attempt` is not a positive integer.
  *
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  */

@@ -82,14 +82,14 @@ type QueuedJob = Record<typeof JOB_FIELDS[number], unknown>;
 /** RFC 3339 in UTC: date, time, optional fraction of a second and `Z`. */
 const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
-/** The fields of {@link JOB_FIELDS} that are missing, or not a string where one is required. */
+/** Lists the fields of {@link JOB_FIELDS} that are missing, or not a string where one is required. */
 function missingFields(candidate: Record<string, unknown>): string[] {
   return JOB_FIELDS.filter((field) => field === 'payload'
     ? !(field in candidate)
     : typeof candidate[field] !== 'string');
 }
 
-/** Whether a string is an RFC 3339 timestamp in UTC that names a real instant. */
+/** Tells whether a string is an RFC 3339 timestamp in UTC that names a real instant. */
 function isUtcTimestamp(value: string): boolean {
   return (
     UTC_TIMESTAMP.test(value)
@@ -106,8 +106,8 @@ function isUtcTimestamp(value: string): boolean {
  * included, is refused with the fields it lacks, so the reason in the dead-letter queue says what to
  * fix.
  *
- * @throws {@link SyntaxError} when the body is not JSON.
- * @throws {@link TypeError} when a field is missing, `created_at` is not RFC 3339 in UTC, or the URL
+ * @throws {@link SyntaxError} When the body is not JSON.
+ * @throws {@link TypeError} When a field is missing, `created_at` is not RFC 3339 in UTC, or the URL
  * is invalid or not `https`.
  */
 export function parseJob(raw: string): WebhookJob {
@@ -238,7 +238,7 @@ export async function deliver(
   };
 }
 
-/** Only the delay-seconds form of Retry-After; an HTTP date falls back to the backoff policy. */
+/** Reads the delay-seconds form of Retry-After only; an HTTP date falls back to the backoff policy. */
 function parseRetryAfter(value: string | null): number | undefined {
   if (
     value === null

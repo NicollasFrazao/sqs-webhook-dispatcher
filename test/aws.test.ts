@@ -9,7 +9,7 @@ const urls = {
   deadLetterQueueUrl: 'https://sqs.example/dlq',
 };
 
-/** A client whose `send` records the command and resolves to `output`. */
+/** Builds a client whose `send` records the command and resolves to `output`. */
 function fakeClient(output: unknown = {}) {
   const send = vi.fn<(command: unknown) => Promise<unknown>>().mockResolvedValue(output);
 
@@ -151,7 +151,7 @@ describe('cachedSigningSecret', () => {
 });
 
 describe('cachedSigningSecrets', () => {
-  /** A client that answers each secret ARN with its own value, counting the reads. */
+  /** Builds a client that answers each secret ARN with its own value, counting the reads. */
   function secretsClient(values: Record<string, string>) {
     const send = vi.fn((command: GetSecretValueCommand) => Promise.resolve({
       SecretString: values[command.input.SecretId ?? ''],

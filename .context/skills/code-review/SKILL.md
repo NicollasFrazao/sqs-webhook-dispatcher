@@ -18,7 +18,7 @@ scaffoldVersion: "2.0.0"
    dispatcher, write down what happens to the message (delivered, retried, parked, kept) and compare
    with the guarantees in [architecture.md](../../docs/architecture.md). Use the list in
    [agents/code-reviewer.md](../../agents/code-reviewer.md).
-3. Check the docs moved with the code: TSDoc on new exports (lint enforces presence, not accuracy),
-   the README's outcome and configuration tables, `.context/docs` when a rule or a module changed.
+3. Check the docs moved with the code: doc comments on new exports (lint enforces presence and
+   form, not accuracy), the README's outcome and configuration tables, `.context/docs` when a rule or a module changed.
 4. Report findings with file and line, the failure scenario, and a fix. Separate blockers from
    suggestions.

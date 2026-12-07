@@ -16,7 +16,8 @@ scaffoldVersion: "2.0.0"
 - The gate is green: `lint`, `typecheck`, `check:architecture`, `check:unused`, `test:coverage`,
   `synth`, `check:context`. The PR's Verification section states results ("95/95 tests"), not
   "tested".
-- No new `eslint-disable` without a same-line reason; no new `TODO`; no lowered coverage threshold.
+- No new `eslint-disable` without a same-line reason; no `TODO` or `FIXME` without its issue
+  (`TODO(#N): ...`); no lowered coverage threshold.
 
 ## Where bugs hide in this code
 
@@ -36,6 +37,10 @@ scaffoldVersion: "2.0.0"
   a request when any `v1` entry matches.
 - **The job contract.** The queue message is snake_case and only `parseJob` knows its names.
 - **Secrets and payloads in logs.** Neither may appear in a `log({...})` entry.
+- **Doc comments that repeat the signature.** The summary says what the code does for the caller,
+  starting with a verb in the third person, and does not restate the name; parameter and return
+  tags only add what the type does not say. The lint catches a summary made only of the name's
+  words, not one that paraphrases it. A `@deprecated` without its replacement.
 - **Infrastructure.** `maxReceiveCount` above `MAX_ATTEMPTS`; queue visibility at least six times the
   function timeout; grants instead of hand-written policies; named numbers.
 

@@ -14,7 +14,7 @@ export interface QueueUrls {
 }
 
 /**
- * The {@link QueuePort} on top of SQS.
+ * Creates the {@link QueuePort} on top of SQS.
  *
  * @remarks
  * A retry is delayed with `ChangeMessageVisibility` on the delivery queue; a given-up delivery is

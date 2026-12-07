@@ -23,7 +23,7 @@ const DEFAULT_TOLERANCE_SECONDS = 300;
 const TIMESTAMP_KEY = 't';
 const SCHEME_KEY = 'v1';
 
-/** Hex HMAC-SHA256 of `${timestamp}.${body}`, the `v1` scheme. */
+/** Computes the hex HMAC-SHA256 of `${timestamp}.${body}`, the `v1` scheme. */
 function digest(
   secret: string,
   body: string,
@@ -110,7 +110,7 @@ function parseHeader(header: string): ParsedHeader {
   };
 }
 
-/** Constant-time comparison of two hex digests; `false` when their lengths differ. */
+/** Compares two hex digests in constant time, answering `false` when their lengths differ. */
 function digestsMatch(
   expected: Buffer,
   receivedHex: string,
@@ -130,8 +130,8 @@ function digestsMatch(
 }
 
 /**
- * Receiver-side check of a signature header, shipped with the dispatcher so both ends share one
- * implementation.
+ * Checks a signature header on the receiver side; it ships with the dispatcher so both ends share
+ * one implementation.
  *
  * @remarks
  * The request is accepted when **any** `v1` entry matches, so a receiver keeps working while the
