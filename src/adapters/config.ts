@@ -25,13 +25,13 @@ const DEFAULT_REQUEST_TIMEOUT_MS = '10000';
  * The variables without a default are set by the CDK stack; their absence means the function was
  * deployed by hand, which is worth failing the cold start for.
  *
- * @throws {@link Error} when `QUEUE_URL`, `DEAD_LETTER_QUEUE_URL` or `SIGNING_SECRET_ARN` is missing.
+ * @throws {@link Error} When `QUEUE_URL`, `DEAD_LETTER_QUEUE_URL` or `SIGNING_SECRET_ARN` is missing.
  */
 export function loadSettings(environment: NodeJS.ProcessEnv): Settings {
   /**
-   * One variable, or its fallback.
+   * Returns one variable, or its fallback when the variable is unset.
    *
-   * @throws {@link Error} when neither is set.
+   * @throws {@link Error} When neither is set.
    */
   function read(
     name: string,

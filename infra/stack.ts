@@ -39,6 +39,10 @@ export interface WebhookDispatcherStackProps extends StackProps {
  * says what the account default would otherwise decide.
  */
 export class WebhookDispatcherStack extends Stack {
+  /**
+   * Creates the queues, the signing secret, the function, its log group and the dead-letter alarm in
+   * `scope`.
+   */
   constructor(
     scope: Construct,
     id: string,

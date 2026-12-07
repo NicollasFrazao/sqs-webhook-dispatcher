@@ -67,20 +67,39 @@ states in the PR what happens to a record at each failure point.
   it is a `!` commit and needs a new `v` scheme in the signature header, not a change to `v1`.
 - Retry delays are whole seconds within `SQS_MAX_VISIBILITY_SECONDS`.
 
-## Documentation in code (TSDoc)
+## Doc comments
 
-Enforced by `eslint-plugin-jsdoc` and the local `jsdoc-tag-spacing` rule.
+A doc comment is written for the caller, who reads it in the editor without opening the file. It
+says what the symbol does for them and what can go wrong; the code already says how.
 
-- **Every exported symbol has a doc comment**: classes, functions, interfaces, type aliases and
-  exported constants. One summary sentence saying what it does for the caller; `@remarks` for the why.
-- `@param` and `@returns` only when they add something the type does not say. When a function
-  documents one parameter it documents all of them (`jsdoc/check-param-names`).
-- `@throws {@link ErrorClass} when ...` for every error a caller must handle. A function with a
-  `throw` statement and no `@throws` fails the lint.
-- Tag order: `@remarks`, `@typeParam`, `@param`, `@returns`, `@throws`, `@example`, `@see`. Exactly
-  one blank line between kinds, one after the summary.
-- Comments explain **why**, not what. No commented-out code, no `TODO` / `FIXME`: deferred work is
-  an issue, listed in [tech-debt.md](tech-debt.md).
+Enforced by `eslint-plugin-jsdoc` in TypeScript mode and the local rules in `eslint-rules/`.
+
+- **Every exported symbol has a doc comment**: classes, functions, public methods of exported
+  classes, constructors, interfaces, type aliases and exported constants (`jsdoc/require-jsdoc`,
+  without its fixer: an empty stub would pass).
+- **The summary is one complete sentence**: a capital first letter and a full stop at the end
+  (`jsdoc/require-description`, `jsdoc/require-description-complete-sentence`). A function's or a
+  method's summary starts with a verb in the third person ("Computes the retry delay of a failed
+  delivery…", "Tells whether a string is an RFC 3339 timestamp…"); a type's or a constant's is a
+  noun phrase ("The queue operations the dispatcher needs…"). It does not repeat the name
+  (`jsdoc/informative-docs`): `/** The delivery id. */` on `deliveryId` fails. The why goes in
+  `@remarks`.
+- `@param` and `@returns` only when they add something the type does not say. When present, they
+  have a description, written as a sentence too (`@param attempt - The attempt that just failed,
+  starting at 1.`), and a function that documents one parameter documents all of them
+  (`jsdoc/check-param-names`).
+- `@throws {@link ErrorClass} When ...` for every error a caller must handle, its description a
+  sentence like the others. A function with a `throw` statement and no `@throws` fails the lint
+  (`jsdoc/require-throws`).
+- Tag order: `@remarks`, `@typeParam`, `@param`, `@returns`, `@throws`, `@example`, `@see`,
+  `@deprecated`. No blank line between tags of the same kind, exactly one between kinds, one after
+  the summary (`jsdoc/sort-tags`, `local/jsdoc-tag-spacing`).
+- Private and protected code needs no doc comment. When it carries a comment, the comment says why.
+- Comments explain **why**, not what. No commented-out code (`sonarjs/no-commented-code`).
+- **`TODO` and `FIXME` name their issue**: `TODO(#12): ...` (`local/todo-with-issue`;
+  `sonarjs/todo-tag` and `sonarjs/fixme-tag` are off, since they reject the comment even with its
+  issue). Deferred work without an issue is invisible to planning; larger gaps go to
+  [tech-debt.md](tech-debt.md) with their number.
 
 ## Readability rules
 
