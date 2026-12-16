@@ -12,6 +12,7 @@ describe('readDeployment', () => {
     expect(deploymentOf({})).toEqual({
       stackId: 'WebhookDispatcher',
       props: {},
+      isSmoke: false,
     });
   });
 
@@ -27,6 +28,7 @@ describe('readDeployment', () => {
         backoffBaseSeconds: 5,
         backoffMaxSeconds: 43_200,
       },
+      isSmoke: false,
     });
   });
 
@@ -51,6 +53,7 @@ describe('readDeployment', () => {
     expect(deploymentOf({ smoke: 'true' })).toEqual({
       stackId: 'WebhookDispatcherSmoke',
       props: { signingSecretRemovalPolicy: RemovalPolicy.DESTROY },
+      isSmoke: true,
     });
 
     expect(deploymentOf({ smoke: true }).stackId).toBe('WebhookDispatcherSmoke');
@@ -60,6 +63,7 @@ describe('readDeployment', () => {
     expect(deploymentOf({ smoke: 'false' })).toEqual({
       stackId: 'WebhookDispatcher',
       props: {},
+      isSmoke: false,
     });
 
     expect(deploymentOf({ smoke: false }).stackId).toBe('WebhookDispatcher');

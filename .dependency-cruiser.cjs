@@ -36,9 +36,9 @@ module.exports = {
     {
       name: 'adapters-do-not-import-the-entry-point',
       severity: 'error',
-      comment: 'src/handler.ts is the composition root: it imports everything, nothing imports it.',
-      from: { pathNot: '^src/handler\\.ts$' },
-      to: { path: '^src/handler\\.ts$' },
+      comment: 'src/handler.ts and smoke/receiver/handler.ts are composition roots: they import everything, nothing imports them.',
+      from: {},
+      to: { path: '^(src/handler|smoke/receiver/handler)\\.ts$' },
     },
     {
       name: 'src-and-infra-are-separate',
@@ -52,6 +52,23 @@ module.exports = {
       severity: 'error',
       from: { path: '^infra/' },
       to: { path: '^src/' },
+    },
+    {
+      name: 'smoke-imports-only-domain',
+      severity: 'error',
+      comment: 'The smoke receiver reuses the package\'s verify and nothing else of the repository, so it checks signatures the way a real receiver would.',
+      from: { path: '^smoke/' },
+      to: {
+        path: '^(src|infra|test)/',
+        pathNot: '^src/domain/',
+      },
+    },
+    {
+      name: 'nothing-imports-smoke',
+      severity: 'error',
+      comment: 'Smoke-test code never reaches the dispatcher bundle or the stacks; the receiver stack points at smoke/receiver/handler.ts by path.',
+      from: { path: '^(src|infra)/' },
+      to: { path: '^smoke/' },
     },
     {
       name: 'production-code-does-not-import-tests',
@@ -80,7 +97,7 @@ module.exports = {
       comment: 'A module nothing imports is dead code (entry points excepted).',
       from: {
         orphan: true,
-        pathNot: ['^src/handler\\.ts$', '^infra/app\\.ts$', '\\.d\\.ts$'],
+        pathNot: ['^src/handler\\.ts$', '^smoke/receiver/handler\\.ts$', '^infra/app\\.ts$', '\\.d\\.ts$'],
       },
       to: {},
     },

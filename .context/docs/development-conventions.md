@@ -53,6 +53,8 @@ Enforced by `npm run check:architecture`. See [architecture.md](architecture.md)
 - `src/adapters/` wraps the AWS SDK and the environment. `src/handler.ts` is the only module that
   reads `process.env` and constructs clients; nothing imports it.
 - `src/` and `infra/` never import each other. No cycles. No orphan module.
+- `smoke/` imports only `src/domain/` of the repository; `src/` and `infra/` never import `smoke/`.
+  `smoke/receiver/handler.ts` is its composition root; nothing imports it.
 
 ## Guarantees you must not break
 
@@ -114,7 +116,7 @@ Enforced by ESLint, at error level:
   inline (`curly: all`).
 - Blank lines around multi-line blocks and statements, and before `return`, `throw` and control
   statements.
-- No magic numbers in `src/` and `infra/`: name them (`HTTP_TOO_MANY_REQUESTS`,
+- No magic numbers in `src/`, `infra/` and `smoke/`: name them (`HTTP_TOO_MANY_REQUESTS`,
   `VISIBILITY_TIMEOUT_FACTOR`). Tests are exempt.
 - No unused code: variables, imports, arguments, private members, dead stores (`sonarjs`,
   `@typescript-eslint/no-unused-vars`) and no unused file, export or dependency (`knip`).

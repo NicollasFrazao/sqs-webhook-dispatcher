@@ -22,9 +22,13 @@ src/adapters/        the outside world behind the dispatcher's interfaces
   aws.ts             createSqsQueue (QueuePort on SQS), cachedSigningSecret(s) (Secrets Manager)
   config.ts          loadSettings: environment → Settings
 src/handler.ts       composition root: the only module that reads process.env and creates clients
+smoke/receiver/      used only by the smoke test, never by the dispatcher
+  receive.ts         receive: verify the signature, answer by path, the record to store
+  handler.ts         composition root of the receiver: function URL event, secret, DynamoDB PutItem
 infra/
   stack.ts           WebhookDispatcherStack: queues, function, secret, log group, alarm, outputs
-  context.ts         readDeployment: CDK context → stack id and props, validated
+  receiver-stack.ts  WebhookSmokeReceiverStack: function URL, deliveries table, log group, outputs
+  context.ts         readDeployment: CDK context → stack id, props and the smoke flag, validated
   app.ts             CDK app entry point (`cdk.json` runs it with tsx)
 ```
 
@@ -36,8 +40,10 @@ Enforced by `npm run check:architecture` (`.dependency-cruiser.cjs`):
 | --- | --- |
 | `src/domain/` imports only `src/domain/` and Node built-ins | The delivery rules are tested without AWS, network or clock |
 | `src/dispatcher.ts` imports only `src/domain/` (and the Lambda event **types**) | It talks to SQS through `QueuePort`; tests fake two methods instead of mocking the SDK |
-| Nothing imports `src/handler.ts` | It is the composition root; importing it would read the environment and create clients |
+| Nothing imports `src/handler.ts` or `smoke/receiver/handler.ts` | They are composition roots; importing one would read the environment and create clients |
 | `src/` and `infra/` never import each other | The stack points at `src/handler.ts` by path for bundling; runtime and infrastructure code stay separate |
+| `smoke/` imports only `src/domain/` of the repository (and npm packages) | The receiver checks signatures with the package's own `verify`, the way a real receiver would, and nothing else of the dispatcher |
+| `src/` and `infra/` never import `smoke/` | Smoke-test code stays out of the dispatcher bundle; the receiver stack points at `smoke/receiver/handler.ts` by path |
 | `src/` and `infra/` never import `test/`; `src/` uses no devDependency at run time | The bundle must be self-contained |
 | No cycles, no orphan modules (entry points excepted), no unresolvable imports | Load order must not matter; dead files are found |
 
@@ -107,3 +113,22 @@ function before it can decide.
   `previousSigningSecretArn`) imports an existing secret by its complete ARN, sets
   `SIGNING_SECRET_PREVIOUS_ARN` and grants read on it. The stack does not create it.
 - IAM by grants only: consume the delivery queue, send to the dead-letter queue, read the secret(s).
+- `signingSecret`: the stack exposes its signing secret, so the smoke receiver stack can be granted
+  read on it.
+
+## The smoke receiver stack (`infra/receiver-stack.ts`)
+
+`WebhookSmokeReceiverStack` is created by `infra/app.ts` as `WebhookSmokeReceiver` only with
+`-c smoke=true`, next to `WebhookDispatcherSmoke`; without it, `synth` makes only
+`WebhookDispatcher`. It is a receiver for the smoke test to send webhooks to:
+
+- Function: `smoke/receiver/handler.ts` bundled by path, Node.js 22, arm64, 256 MB, 10 s timeout,
+  with a function URL (HTTPS, auth `NONE`). It reads the dispatcher's signing secret, passed as an
+  `ISecret` prop, once per container, refuses any request whose `X-Webhook-Signature` does not verify
+  with 401, and answers by path: `/ok` 200, `/flaky` 503, `/gone` 410, anything else 404.
+- Deliveries table: DynamoDB, pay per request, key `deliveryId` + `attempt`, TTL on `expiresAt`
+  (about a day after the request), `DESTROY` on stack deletion. Each verified request is one item:
+  delivery id, attempt, path, status answered and time received.
+- Log group: one week, `DESTROY`.
+- IAM by grants only: read the signing secret, `dynamodb:PutItem` on the table.
+- Outputs: `ReceiverUrl` and `DeliveriesTableName`.

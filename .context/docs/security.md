@@ -49,6 +49,20 @@ scaffoldVersion: "2.0.0"
 - Both queues use SQS-managed server-side encryption (SSE-SQS), stated in the stack.
 - Payloads are customer data: never logged. Logs carry ids, event names, statuses and reasons.
 
+## The smoke receiver
+
+The smoke stack (`-c smoke=true`) adds `WebhookSmokeReceiver`, a function behind an
+**unauthenticated function URL** (auth `NONE`, HTTPS only), so the dispatcher can call it like any
+receiver. The signature is its access control: `smoke/receiver/receive.ts` checks every request
+with the package's `verify` and the dispatcher's signing secret, and answers 401, without recording
+anything, to a request that is unsigned, signed with another key or signed more than five minutes
+ago. Anyone can still reach the URL and spend invocations; the stack exists only for the length of
+a smoke run and is deleted with its table and logs.
+
+Its IAM grants are read on the dispatcher's signing secret (`GetSecretValue`, `DescribeSecret`) and
+`dynamodb:PutItem` on its deliveries table, nothing else. The table holds delivery ids, attempts,
+paths and statuses, never payloads, and expires its items after about a day.
+
 ## Outbound requests
 
 - Only `https` URLs are accepted (`parseJob`); redirects are not followed (`redirect: 'manual'`), so

@@ -9,12 +9,14 @@ export default defineConfig({
       include: [
         'src/**/*.ts',
         'infra/**/*.ts',
+        'smoke/**/*.ts',
       ],
-      // Entry points only wire tested parts together: the Lambda handler binds the
-      // AWS clients and the environment, the CDK app instantiates the stack.
+      // Entry points only wire tested parts together: the Lambda handlers bind the
+      // AWS clients and the environment, the CDK app instantiates the stacks.
       // `npm run synth` in CI is their check.
       exclude: [
         'src/handler.ts',
+        'smoke/receiver/handler.ts',
         'infra/app.ts',
       ],
       reporter: [

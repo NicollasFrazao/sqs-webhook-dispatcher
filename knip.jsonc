@@ -2,12 +2,14 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/handler.ts",
+    "smoke/receiver/handler.ts",
     "infra/app.ts",
     "scripts/*.mjs"
   ],
   "project": [
     "src/**/*.ts",
     "infra/**/*.ts",
+    "smoke/**/*.ts",
     "test/**/*.ts",
     "eslint-rules/**/*.mjs",
     "scripts/**/*.mjs"

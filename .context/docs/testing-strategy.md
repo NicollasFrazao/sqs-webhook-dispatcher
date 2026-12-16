@@ -14,7 +14,7 @@ Vitest, two projects (`vitest.config.ts`):
 
 | Project | Files | What it covers |
 | --- | --- | --- |
-| `unit` | `test/**/*.test.ts` | domain, dispatcher, adapters, CDK stack and context |
+| `unit` | `test/**/*.test.ts` | domain, dispatcher, adapters, smoke receiver, CDK stacks and context |
 | `tooling` | `eslint-rules/**/*.test.mjs`, `scripts/**/*.test.mjs` | local ESLint rules (RuleTester), the context surfaces script |
 
 Everything runs offline in a few seconds: no AWS account, no LocalStack, no network.
@@ -40,14 +40,24 @@ Everything runs offline in a few seconds: no AWS account, no LocalStack, no netw
   mapping, redrive, environment, alarm, IAM, encryption). `templateFromContext` builds the stack
   the way `infra/app.ts` does, through `readDeployment`, to assert on the default and the smoke
   deploy.
+- **Smoke receiver** (`test/receive.test.ts`): `receive` with the request of
+  `test/fixtures/signed-request.json`, its headers lowercased as a function URL delivers them, and
+  the fixture's timestamp as the clock: accepted with the current or the previous secret, refused
+  with 401 and no record with the unrelated secret, without a signature or past the tolerance; the
+  status of each path; the record a verified request yields.
+- **Receiver stack** (`test/receiver-stack.test.ts`): the stack built with a real
+  `WebhookDispatcherStack`'s `signingSecret`, asserting on the function URL's auth `NONE`, the
+  table's key, TTL and `DeletionPolicy: Delete`, and that the role's only statements are read on the
+  secret and `dynamodb:PutItem` on the table.
 - **CDK context** (`test/context.test.ts`): `readDeployment` with a plain object as the context,
   covering the empty context, valid values, `smoke` and each invalid value.
 
 ## Coverage
 
 `npm run test:coverage` enforces **80%** on statements, branches, functions and lines over `src/`
-and `infra/`. Excluded, with the reason in `vitest.config.ts`: the two entry points
-(`src/handler.ts`, `infra/app.ts`), which only wire tested parts; the `synth` job is their check.
+, `infra/` and `smoke/`. Excluded, with the reason in `vitest.config.ts`: the entry points
+(`src/handler.ts`, `smoke/receiver/handler.ts`, `infra/app.ts`), which only wire tested parts; the
+`synth` job is their check (`synth -c smoke=true` for the receiver).
 
 Measured on 2026-11-01: statements 99.3%, branches 91.8%, functions 96.3%, lines 99.3%.
 
@@ -55,9 +65,9 @@ Measured on 2026-11-01: statements 99.3%, branches 91.8%, functions 96.3%, lines
 
 - **Files mirror the code**: one test file per source module, named after it with `.test.ts`, in the
   flat `test/` folder (`src/domain/backoff.ts` → `test/backoff.test.ts`, `src/adapters/aws.ts` →
-  `test/aws.test.ts`, `infra/stack.ts` → `test/stack.test.ts`). The tooling tests sit next to their
-  code instead (`eslint-rules/*.test.mjs`, `scripts/context-surfaces.test.mjs`). The two entry points
-  have no test file, for the reason in "Coverage".
+  `test/aws.test.ts`, `infra/stack.ts` → `test/stack.test.ts`, `smoke/receiver/receive.ts` → `test/receive.test.ts`). The
+  tooling tests sit next to their code instead (`eslint-rules/*.test.mjs`,
+  `scripts/context-surfaces.test.mjs`). The entry points have no test file, for the reason in "Coverage".
 - A test names the behaviour, not the method: "dead-letters after the last attempt", not "deliver
   returns retry".
 - **Arrange, act, assert**: three blocks separated by a blank line, one act per test, and one reason

@@ -15,5 +15,5 @@
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src", "test", "infra", "vitest.config.ts", "eslint.config.js"]
+  "include": ["src", "test", "infra", "smoke", "vitest.config.ts", "eslint.config.js"]
 }
