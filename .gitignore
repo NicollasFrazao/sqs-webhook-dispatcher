@@ -2,6 +2,7 @@ node_modules/
 cdk.out/
 coverage/
 *.log
+smoke-report.json
 .env
 
 # dotcontext local state: harness config, caches, sessions and plans. Only

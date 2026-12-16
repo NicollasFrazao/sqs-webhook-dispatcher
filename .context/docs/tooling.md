@@ -22,7 +22,14 @@ scaffoldVersion: "2.0.0"
 | `test:unit`, `test:tooling`, `test:watch` | one Vitest project / watch mode | — |
 | `synth` | `cdk synth --quiet` | bundling errors, invalid stack |
 | `deploy` | `cdk deploy` | — |
+| `smoke` | `tsx smoke/run.ts` | the deployed stacks disagreeing with the code: deploys the smoke environment, checks `/ok`, `/flaky`, `/gone`, the unsigned refusal, `DeadLettersAlarm` and the redrive policy, writes `smoke-report.json`, exits non-zero on a failure or a timeout |
+| `smoke:destroy` | `tsx smoke/destroy.ts` | leftovers: destroys both smoke stacks, then force-deletes the smoke signing secret |
 | `check:context` / `export:context` | `scripts/check-context-surfaces.mjs` | agent surfaces drifting from `.context/docs/README.md` |
+
+`smoke` and `smoke:destroy` are run by the owner, with their own AWS credentials, and are not in CI
+nor in the quality gate: they need an AWS account, take about 15 minutes and cost money, and CI
+holds no AWS credential ([ADR 0004](adr/0004-owner-run-smoke-environment.md)). What CI does check
+is their verdict: `smoke/evaluate.ts` and `smoke/cdk.ts` are unit-tested like the rest.
 
 ## ESLint (`eslint.config.js`)
 
@@ -48,7 +55,8 @@ scaffoldVersion: "2.0.0"
 
 ## knip (`knip.jsonc`)
 
-Entries: `src/handler.ts`, `smoke/receiver/handler.ts`, `infra/app.ts`, `scripts/*.mjs`. `tsx` and `esbuild` are ignored as
+Entries: `src/handler.ts`, `smoke/receiver/handler.ts`, `infra/app.ts`, `scripts/*.mjs`, and,
+found through the npm scripts, `smoke/run.ts` and `smoke/destroy.ts`. `tsx` and `esbuild` are ignored as
 dependencies with the reason in the file: the CDK CLI runs them, nothing imports them.
 
 ## Git hooks (husky)

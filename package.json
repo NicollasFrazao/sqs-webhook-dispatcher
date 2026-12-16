@@ -23,6 +23,8 @@
     "export:context": "node scripts/check-context-surfaces.mjs --write",
     "synth": "cdk synth --quiet",
     "deploy": "cdk deploy",
+    "smoke": "tsx smoke/run.ts",
+    "smoke:destroy": "tsx smoke/destroy.ts",
     "prepare": "husky"
   },
   "dependencies": {
@@ -30,6 +32,8 @@
     "@aws-sdk/client-sqs": "3.1189.0"
   },
   "devDependencies": {
+    "@aws-sdk/client-cloudformation": "3.1189.0",
+    "@aws-sdk/client-cloudwatch": "3.1189.0",
     "@aws-sdk/client-dynamodb": "3.1189.0",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.2.4",

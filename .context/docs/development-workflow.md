@@ -76,3 +76,6 @@ one, whose signing secret goes away with it:
 npm run deploy -- -c smoke=true -c maxAttempts=2 -c backoffBaseSeconds=2 -c backoffMaxSeconds=8
 npx cdk destroy -c smoke=true
 ```
+
+To deploy it and check it end to end in one go, run `npm run smoke`, then `npm run smoke:destroy`
+(README, "Verified on AWS").

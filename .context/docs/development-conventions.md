@@ -34,6 +34,8 @@ check on `master`. A green local gate means a green CI.
 
 - Run them **one at a time**. `lint`, `typecheck` and `synth` each take a few hundred MB; running
   them in parallel on a small machine is how it runs out of memory.
+- `npm run smoke` and `npm run smoke:destroy` are not part of the gate and never run in CI: the
+  owner runs them against a real account ([tooling.md](tooling.md), ADR 0004).
 - The `pre-commit` hook runs ESLint on the staged files only, and `commit-msg` runs commitlint. They
   are a fast first filter, not the gate.
 - A rule is fixed in the code, never silenced. A targeted `eslint-disable-next-line <rule>` is

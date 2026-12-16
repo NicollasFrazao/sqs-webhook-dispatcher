@@ -14,7 +14,7 @@ Vitest, two projects (`vitest.config.ts`):
 
 | Project | Files | What it covers |
 | --- | --- | --- |
-| `unit` | `test/**/*.test.ts` | domain, dispatcher, adapters, smoke receiver, CDK stacks and context |
+| `unit` | `test/**/*.test.ts` | domain, dispatcher, adapters, smoke receiver and verdict, CDK stacks and context |
 | `tooling` | `eslint-rules/**/*.test.mjs`, `scripts/**/*.test.mjs` | local ESLint rules (RuleTester), the context surfaces script |
 
 Everything runs offline in a few seconds: no AWS account, no LocalStack, no network.
@@ -49,6 +49,18 @@ Everything runs offline in a few seconds: no AWS account, no LocalStack, no netw
   `WebhookDispatcherStack`'s `signingSecret`, asserting on the function URL's auth `NONE`, the
   table's key, TTL and `DeletionPolicy: Delete`, and that the role's only statements are read on the
   secret and `dynamodb:PutItem` on the table.
+- **Smoke verdict** (`test/evaluate.test.ts`): `evaluate` with the observations of a run that went
+  right, built by `observations(overrides)` with `record` and `deadLetter`, then one override per
+  failure: a duplicate or dead-lettered `/ok`, `/flaky` not retried, retried too often or with
+  attempts out of order, a missing or wrong reason, `/gone` retried, the unsigned request accepted,
+  the alarm never in `ALARM`, a wrong or unreadable `maxReceiveCount`; pending checks turning into
+  failures with `isFinal`; `formatReport` and `alarmStatesFromHistory`.
+- **Smoke commands** (`test/cdk.test.ts`): the exact `cdk deploy` and `cdk destroy` arguments, and
+  finding a stack output and the alarm among the stack's resources.
+- **AWS smoke run** (`npm run smoke`, owner only): deploys the smoke environment and checks the
+  three paths, the unsigned refusal, the alarm and the redrive policy against a real account. It is
+  not a test of the suite and never runs in CI ([ADR 0004](adr/0004-owner-run-smoke-environment.md));
+  the README's "Verified on AWS" table records the last run.
 - **CDK context** (`test/context.test.ts`): `readDeployment` with a plain object as the context,
   covering the empty context, valid values, `smoke` and each invalid value.
 
@@ -57,7 +69,9 @@ Everything runs offline in a few seconds: no AWS account, no LocalStack, no netw
 `npm run test:coverage` enforces **80%** on statements, branches, functions and lines over `src/`
 , `infra/` and `smoke/`. Excluded, with the reason in `vitest.config.ts`: the entry points
 (`src/handler.ts`, `smoke/receiver/handler.ts`, `infra/app.ts`), which only wire tested parts; the
-`synth` job is their check (`synth -c smoke=true` for the receiver).
+`synth` job is their check (`synth -c smoke=true` for the receiver). `smoke/run.ts` and
+`smoke/destroy.ts` are excluded too: they only call AWS and the CDK CLI, and the owner's smoke run is
+their check.
 
 Measured on 2026-11-01: statements 99.3%, branches 91.8%, functions 96.3%, lines 99.3%.
 

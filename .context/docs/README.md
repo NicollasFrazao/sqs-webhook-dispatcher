@@ -42,7 +42,7 @@ Two more readings, each with the moment it applies:
 | [Security](/.context/docs/security.md) | Signature scheme, IAM, secrets, known gaps, how to report a vulnerability |
 | [Tooling](/.context/docs/tooling.md) | Every npm script, hook and CI job, and what each one catches |
 | [Technical debt](/.context/docs/tech-debt.md) | Known gaps, with the reason they are still open |
-| [Decision records](/.context/docs/adr/README.md) | Why the visibility timeout, why dead-letter from code, why full jitter |
+| [Decision records](/.context/docs/adr/README.md) | Why the visibility timeout, why dead-letter from code, why full jitter, why the AWS smoke run is owner-only |
 
 ## Agents and skills
 
@@ -58,7 +58,7 @@ Playbooks tailored to this repository, for agents that support them:
 - `src/adapters/` — the SQS queue port, the cached signing secret, settings from the environment
 - `src/handler.ts` — Lambda entry point and composition root
 - `infra/` — CDK app and stacks: the dispatcher (queues, function, secret, log group, alarm) and, with `-c smoke=true`, the smoke receiver
-- `smoke/` — code used only by the smoke test: the receiver behind a function URL that verifies every request and records it
+- `smoke/` — code used only by the smoke test: the receiver behind a function URL that verifies every request and records it, the pure verdict (`evaluate.ts`), and `npm run smoke` / `smoke:destroy` (`run.ts`, `destroy.ts`)
 - `test/` — Vitest unit tests and CDK template assertions
 - `eslint-rules/` — local readability rules, with RuleTester tests
 - `scripts/` — `check-context-surfaces.mjs` (export and check of the agent surfaces)
