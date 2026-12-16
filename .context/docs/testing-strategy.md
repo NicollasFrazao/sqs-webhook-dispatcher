@@ -14,7 +14,7 @@ Vitest, two projects (`vitest.config.ts`):
 
 | Project | Files | What it covers |
 | --- | --- | --- |
-| `unit` | `test/**/*.test.ts` | domain, dispatcher, adapters, CDK stack |
+| `unit` | `test/**/*.test.ts` | domain, dispatcher, adapters, CDK stack and context |
 | `tooling` | `eslint-rules/**/*.test.mjs`, `scripts/**/*.test.mjs` | local ESLint rules (RuleTester), the context surfaces script |
 
 Everything runs offline in a few seconds: no AWS account, no LocalStack, no network.
@@ -37,7 +37,11 @@ Everything runs offline in a few seconds: no AWS account, no LocalStack, no netw
   with the request contract.
 - **Stack** (`test/stack.test.ts`): `Template.fromStack` with bundling disabled through the
   `aws:cdk:bundling-stacks` context, asserting on the CloudFormation that matters (event source
-  mapping, redrive, environment, alarm, IAM, encryption).
+  mapping, redrive, environment, alarm, IAM, encryption). `templateFromContext` builds the stack
+  the way `infra/app.ts` does, through `readDeployment`, to assert on the default and the smoke
+  deploy.
+- **CDK context** (`test/context.test.ts`): `readDeployment` with a plain object as the context,
+  covering the empty context, valid values, `smoke` and each invalid value.
 
 ## Coverage
 

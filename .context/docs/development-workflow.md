@@ -67,3 +67,12 @@ npm run deploy
 
 The outputs are the queue URL (for senders), the dead-letter queue URL and the secret ARN (share the
 secret value with receivers out of band).
+
+Context values change the deploy without editing code; `infra/context.ts` validates them and the
+README, "Running it", lists them. A smoke deploy with short retries, in a stack apart from the real
+one, whose signing secret goes away with it:
+
+```bash
+npm run deploy -- -c smoke=true -c maxAttempts=2 -c backoffBaseSeconds=2 -c backoffMaxSeconds=8
+npx cdk destroy -c smoke=true
+```

@@ -24,6 +24,7 @@ src/adapters/        the outside world behind the dispatcher's interfaces
 src/handler.ts       composition root: the only module that reads process.env and creates clients
 infra/
   stack.ts           WebhookDispatcherStack: queues, function, secret, log group, alarm, outputs
+  context.ts         readDeployment: CDK context → stack id and props, validated
   app.ts             CDK app entry point (`cdk.json` runs it with tsx)
 ```
 
@@ -91,7 +92,17 @@ function before it can decide.
 - Dead-letter queue: 14 days retention, SSE-SQS, a CloudWatch alarm at one visible message.
 - Function: Node.js 22, arm64, 256 MB, 30 s timeout, ESM bundle with source maps; event source with
   batches of 10, 1 s batching window, `reportBatchItemFailures` and maximum concurrency 10.
-- Signing secret: generated 48-character key, retained when the stack is deleted.
+- Signing secret: generated 48-character key, retained when the stack is deleted (the
+  `signingSecretRemovalPolicy` prop, `RETAIN` by default; the smoke stack passes `DESTROY`).
+- Backoff: the optional `backoffBaseSeconds` and `backoffMaxSeconds` props set
+  `BACKOFF_BASE_SECONDS` and `BACKOFF_MAX_SECONDS` only when given, so the default template has
+  neither and the function's defaults (30 / 3600) apply.
+- CDK context (`infra/context.ts`): `readDeployment` turns the context values `maxAttempts`,
+  `backoffBaseSeconds`, `backoffMaxSeconds`, `smoke` and `previousSigningSecretArn` into the stack id
+  and props, and fails the synth on an invalid value, naming the key: numbers are positive whole
+  numbers, the base is at most the maximum, and each delay is at most 43200 seconds (the SQS
+  visibility limit, a local constant because `infra/` does not import `src/`). `smoke=true` names
+  the stack `WebhookDispatcherSmoke`. `infra/app.ts` only wires it to the stack.
 - Previous signing secret, during a rotation only: the `previousSigningSecretArn` prop (CDK context
   `previousSigningSecretArn`) imports an existing secret by its complete ARN, sets
   `SIGNING_SECRET_PREVIOUS_ARN` and grants read on it. The stack does not create it.
