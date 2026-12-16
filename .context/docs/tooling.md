@@ -16,7 +16,7 @@ scaffoldVersion: "2.0.0"
 | --- | --- | --- |
 | `lint` | `eslint . --max-warnings 0` | type-aware errors, sonarjs bugs and smells, unused code, complexity, missing or uninformative doc comments, `TODO` without an issue, layout |
 | `typecheck` | `tsc --noEmit` | type errors, strict mode, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
-| `check:architecture` | `depcruise src infra test` | layer violations, cycles, orphans, unresolvable imports, devDependencies in `src/` |
+| `check:architecture` | `depcruise src infra smoke test` | layer violations, cycles, orphans, unresolvable imports, devDependencies in `src/` |
 | `check:unused` | `knip` | unused files, exports, types and dependencies |
 | `test` / `test:coverage` | Vitest, all projects (with the 80% gate) | behaviour |
 | `test:unit`, `test:tooling`, `test:watch` | one Vitest project / watch mode | — |
@@ -48,7 +48,7 @@ scaffoldVersion: "2.0.0"
 
 ## knip (`knip.jsonc`)
 
-Entries: `src/handler.ts`, `infra/app.ts`, `scripts/*.mjs`. `tsx` and `esbuild` are ignored as
+Entries: `src/handler.ts`, `smoke/receiver/handler.ts`, `infra/app.ts`, `scripts/*.mjs`. `tsx` and `esbuild` are ignored as
 dependencies with the reason in the file: the CDK CLI runs them, nothing imports them.
 
 ## Git hooks (husky)

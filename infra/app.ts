@@ -1,6 +1,7 @@
 import { App, type Environment } from 'aws-cdk-lib';
 
 import { readDeployment } from './context.js';
+import { WebhookSmokeReceiverStack } from './receiver-stack.js';
 import { WebhookDispatcherStack } from './stack.js';
 
 const app = new App();
@@ -15,9 +16,10 @@ const env: Environment = {
 const {
   stackId,
   props,
+  isSmoke,
 } = readDeployment(key => app.node.tryGetContext(key) as unknown);
 
-new WebhookDispatcherStack(
+const dispatcher = new WebhookDispatcherStack(
   app,
   stackId,
   {
@@ -25,3 +27,15 @@ new WebhookDispatcherStack(
     ...props,
   },
 );
+
+// The smoke receiver exists only for `-c smoke=true`; the normal deploy stays one stack.
+if (isSmoke) {
+  new WebhookSmokeReceiverStack(
+    app,
+    'WebhookSmokeReceiver',
+    {
+      env,
+      signingSecret: dispatcher.signingSecret,
+    },
+  );
+}

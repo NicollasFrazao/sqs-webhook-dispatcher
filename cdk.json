@@ -1,7 +1,7 @@
 {
   "app": "npx tsx infra/app.ts",
   "watch": {
-    "include": ["src/**", "infra/**"]
+    "include": ["src/**", "infra/**", "smoke/**"]
   },
   "context": {
     "@aws-cdk/aws-lambda:recognizeLayerVersion": true,

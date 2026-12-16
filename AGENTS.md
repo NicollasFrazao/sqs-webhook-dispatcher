@@ -57,7 +57,8 @@ Playbooks tailored to this repository, for agents that support them:
 - `src/dispatcher.ts` — one SQS batch: retry with backoff, dead-letter, partial batch failures
 - `src/adapters/` — the SQS queue port, the cached signing secret, settings from the environment
 - `src/handler.ts` — Lambda entry point and composition root
-- `infra/` — CDK app and stack: queues, function, secret, log group, alarm
+- `infra/` — CDK app and stacks: the dispatcher (queues, function, secret, log group, alarm) and, with `-c smoke=true`, the smoke receiver
+- `smoke/` — code used only by the smoke test: the receiver behind a function URL that verifies every request and records it
 - `test/` — Vitest unit tests and CDK template assertions
 - `eslint-rules/` — local readability rules, with RuleTester tests
 - `scripts/` — `check-context-surfaces.mjs` (export and check of the agent surfaces)

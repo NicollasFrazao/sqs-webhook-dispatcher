@@ -6,7 +6,7 @@ import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
-import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
+import { type ISecret, Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 
@@ -54,6 +54,9 @@ export interface WebhookDispatcherStackProps extends StackProps {
  * says what the account default would otherwise decide.
  */
 export class WebhookDispatcherStack extends Stack {
+  /** The HMAC key every request is signed with, for a stack that must read it, such as the smoke receiver. */
+  readonly signingSecret: ISecret;
+
   /**
    * Creates the queues, the signing secret, the function, its log group and the dead-letter alarm in
    * `scope`.
@@ -109,6 +112,10 @@ export class WebhookDispatcherStack extends Stack {
         removalPolicy: props.signingSecretRemovalPolicy ?? RemovalPolicy.RETAIN,
       },
     );
+
+    // `Secret` declares `secretFullArn?: string` where `ISecret` has `string | undefined`, which
+    // `exactOptionalPropertyTypes` tells apart; the object is the same.
+    this.signingSecret = signingSecret as ISecret;
 
     const logGroup = new LogGroup(
       this,

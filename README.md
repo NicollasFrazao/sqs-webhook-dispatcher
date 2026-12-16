@@ -146,7 +146,11 @@ src/
   handler.ts            Lambda entry point: wires the adapters into the dispatcher
 infra/
   stack.ts              CDK stack: queues, function, secret, alarm
+  receiver-stack.ts     smoke receiver stack (-c smoke=true only): function URL, deliveries table
   context.ts            CDK context values → stack id and props, validated
+smoke/
+  receiver/receive.ts   smoke receiver: verify the signature, answer by path, the record to store
+  receiver/handler.ts   its Lambda entry point: function URL event, signing secret, DynamoDB
 test/                   Vitest unit tests and CDK template assertions
   fixtures/             a signed request, reusable by any receiver's tests
 .context/               context base for people and coding agents (start at .context/docs/README.md)
@@ -184,7 +188,7 @@ The stack takes these CDK context values (`npm run deploy -- -c key=value`), val
 | `maxAttempts` | `8` | Sets `MAX_ATTEMPTS`; the queue redrives after two more receives |
 | `backoffBaseSeconds` | unset | Sets `BACKOFF_BASE_SECONDS`; a positive whole number, at most `backoffMaxSeconds` |
 | `backoffMaxSeconds` | unset | Sets `BACKOFF_MAX_SECONDS`; a positive whole number, at most `43200` (the SQS visibility limit) |
-| `smoke` | `false` | `true` deploys a separate `WebhookDispatcherSmoke` stack whose signing secret is deleted with it |
+| `smoke` | `false` | `true` deploys a separate `WebhookDispatcherSmoke` stack whose signing secret is deleted with it, and the `WebhookSmokeReceiver` stack: a function URL that verifies every request and records it |
 | `previousSigningSecretArn` | unset | Sets `SIGNING_SECRET_PREVIOUS_ARN` during a key rotation |
 
 Without any of them, `npm run deploy` makes the `WebhookDispatcher` stack with the defaults above.

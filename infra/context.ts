@@ -17,10 +17,12 @@ const POSITIVE_WHOLE_NUMBER = /^[1-9]\d*$/;
 /** A lookup of one CDK context value by its key, such as `app.node.tryGetContext`. */
 export type ContextReader = (key: string) => unknown;
 
-/** The stack to create for a `cdk synth` or `cdk deploy`: its id and its props. */
+/** The stacks to create for a `cdk synth` or `cdk deploy`: the dispatcher's id and props, and the smoke flag. */
 export interface Deployment {
   readonly stackId: string;
   readonly props: WebhookDispatcherStackProps;
+  /** Whether `smoke=true` was given, which adds the smoke receiver stack next to the dispatcher. */
+  readonly isSmoke: boolean;
 }
 
 /**
@@ -117,7 +119,8 @@ function readSmoke(readContext: ContextReader): boolean {
  *
  * @param readContext - Returns the context value of a key, `undefined` when it is not set.
  *
- * @returns The stack id and the props for {@link WebhookDispatcherStack}, without `env`.
+ * @returns The stack id and the props for {@link WebhookDispatcherStack}, without `env`, and whether
+ * this is a smoke deploy.
  *
  * @throws {@link Error} When `maxAttempts`, `backoffBaseSeconds`, `backoffMaxSeconds` or `smoke` is
  * invalid, or the base delay is larger than the maximum; the message names the key.
@@ -158,5 +161,6 @@ export function readDeployment(readContext: ContextReader): Deployment {
       ...(isSmoke && { signingSecretRemovalPolicy: RemovalPolicy.DESTROY }),
       ...(typeof previousSigningSecretArn === 'string' && previousSigningSecretArn !== '' && { previousSigningSecretArn }),
     },
+    isSmoke,
   };
 }
