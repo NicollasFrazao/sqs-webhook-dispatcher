@@ -36,9 +36,9 @@ module.exports = {
     {
       name: 'adapters-do-not-import-the-entry-point',
       severity: 'error',
-      comment: 'src/handler.ts and smoke/receiver/handler.ts are composition roots: they import everything, nothing imports them.',
+      comment: 'src/handler.ts, smoke/receiver/handler.ts and the smoke scripts (smoke/run.ts, smoke/destroy.ts) are composition roots: they import everything, nothing imports them.',
       from: {},
-      to: { path: '^(src/handler|smoke/receiver/handler)\\.ts$' },
+      to: { path: '^(src/handler|smoke/receiver/handler|smoke/run|smoke/destroy)\\.ts$' },
     },
     {
       name: 'src-and-infra-are-separate',
@@ -97,7 +97,7 @@ module.exports = {
       comment: 'A module nothing imports is dead code (entry points excepted).',
       from: {
         orphan: true,
-        pathNot: ['^src/handler\\.ts$', '^smoke/receiver/handler\\.ts$', '^infra/app\\.ts$', '\\.d\\.ts$'],
+        pathNot: ['^src/handler\\.ts$', '^smoke/receiver/handler\\.ts$', '^smoke/(run|destroy)\\.ts$', '^infra/app\\.ts$', '\\.d\\.ts$'],
       },
       to: {},
     },

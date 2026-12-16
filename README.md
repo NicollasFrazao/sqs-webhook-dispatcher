@@ -151,6 +151,10 @@ infra/
 smoke/
   receiver/receive.ts   smoke receiver: verify the signature, answer by path, the record to store
   receiver/handler.ts   its Lambda entry point: function URL event, signing secret, DynamoDB
+  evaluate.ts           smoke verdict: what a run saw → pass or fail per check, and the report
+  cdk.ts                smoke stack names, settings and the cdk deploy / destroy command lines
+  run.ts                npm run smoke: deploy, send one job per path, poll, report
+  destroy.ts            npm run smoke:destroy: destroy both stacks, force-delete the secret
 test/                   Vitest unit tests and CDK template assertions
   fixtures/             a signed request, reusable by any receiver's tests
 .context/               context base for people and coding agents (start at .context/docs/README.md)
@@ -192,6 +196,38 @@ The stack takes these CDK context values (`npm run deploy -- -c key=value`), val
 | `previousSigningSecretArn` | unset | Sets `SIGNING_SECRET_PREVIOUS_ARN` during a key rotation |
 
 Without any of them, `npm run deploy` makes the `WebhookDispatcher` stack with the defaults above.
+
+## Verified on AWS
+
+The unit tests run offline; `npm run smoke` checks the real thing in your account. It deploys the smoke environment (`WebhookDispatcherSmoke` and `WebhookSmokeReceiver`, with `maxAttempts=2`, `backoffBaseSeconds=2`, `backoffMaxSeconds=8`), sends one job to each receiver path and watches the receiver's table, the dead-letter queue and the alarm. It never runs in CI and needs no repository secret: it runs with the owner's own credentials ([ADR 0004](.context/docs/adr/0004-owner-run-smoke-environment.md)).
+
+| Check | Passes when |
+|---|---|
+| `/ok` (answers `200`) | exactly one verified delivery, and nothing in the dead-letter queue |
+| `/flaky` (answers `503`) | `maxAttempts` verified deliveries with attempts 1, 2, …, then a dead-letter message whose reason starts with `gave up after` |
+| `/gone` (answers `410`) | one verified delivery and a dead-letter message whose reason is `HTTP 410` |
+| unsigned request | the receiver answers `401` to a direct POST without a signature |
+| `DeadLettersAlarm` | the alarm reaches `ALARM` |
+| redrive policy | the deployed `maxReceiveCount` is `maxAttempts + 2`, read from the queue, not by crashing the function |
+
+Prerequisites, all the owner's:
+
+- AWS credentials for the target account and region in the shell (`aws sts get-caller-identity` works);
+- the environment bootstrapped once: `npx cdk bootstrap`;
+- an [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html) alert on the account. A run costs cents, but a forgotten stack or a public URL called in a loop should reach you by email.
+
+```bash
+npm run smoke          # deploy, send the jobs, poll for up to about 15 minutes, report
+npm run smoke:destroy  # destroy both smoke stacks and delete the signing secret without recovery
+```
+
+`npm run smoke` prints one line per check and writes the same report to `smoke-report.json` (git-ignored). It exits non-zero when a check fails or the run times out; the alarm period is 5 minutes, so most of the run is waiting for it. Run `npm run smoke:destroy` after each run, whatever the outcome: the alarm check only counts a move to `ALARM` after the run started, so dead-letter messages left from an earlier run make it fail. `smoke:destroy` also deletes the signing secret at once, since CloudFormation only schedules it for deletion.
+
+Last run, filled in by the owner:
+
+| Date | Region | `/ok` | `/flaky` | `/gone` | `DeadLettersAlarm` |
+|---|---|---|---|---|---|
+| | | | | | |
 
 ## Possible next steps
 

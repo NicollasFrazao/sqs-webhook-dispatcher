@@ -25,6 +25,10 @@ src/handler.ts       composition root: the only module that reads process.env an
 smoke/receiver/      used only by the smoke test, never by the dispatcher
   receive.ts         receive: verify the signature, answer by path, the record to store
   handler.ts         composition root of the receiver: function URL event, secret, DynamoDB PutItem
+smoke/evaluate.ts    evaluate: what a smoke run saw → pass, fail or pending per check, and the report
+smoke/cdk.ts         smoke stack names and settings, the cdk deploy / destroy command lines
+smoke/run.ts         `npm run smoke`: deploy, send one job per path, poll, report (entry point)
+smoke/destroy.ts     `npm run smoke:destroy`: destroy both stacks, force-delete the secret (entry point)
 infra/
   stack.ts           WebhookDispatcherStack: queues, function, secret, log group, alarm, outputs
   receiver-stack.ts  WebhookSmokeReceiverStack: function URL, deliveries table, log group, outputs
@@ -40,7 +44,7 @@ Enforced by `npm run check:architecture` (`.dependency-cruiser.cjs`):
 | --- | --- |
 | `src/domain/` imports only `src/domain/` and Node built-ins | The delivery rules are tested without AWS, network or clock |
 | `src/dispatcher.ts` imports only `src/domain/` (and the Lambda event **types**) | It talks to SQS through `QueuePort`; tests fake two methods instead of mocking the SDK |
-| Nothing imports `src/handler.ts` or `smoke/receiver/handler.ts` | They are composition roots; importing one would read the environment and create clients |
+| Nothing imports `src/handler.ts`, `smoke/receiver/handler.ts`, `smoke/run.ts` or `smoke/destroy.ts` | They are composition roots; importing one would read the environment and create clients, or start a deploy |
 | `src/` and `infra/` never import each other | The stack points at `src/handler.ts` by path for bundling; runtime and infrastructure code stay separate |
 | `smoke/` imports only `src/domain/` of the repository (and npm packages) | The receiver checks signatures with the package's own `verify`, the way a real receiver would, and nothing else of the dispatcher |
 | `src/` and `infra/` never import `smoke/` | Smoke-test code stays out of the dispatcher bundle; the receiver stack points at `smoke/receiver/handler.ts` by path |
@@ -132,3 +136,26 @@ function before it can decide.
 - Log group: one week, `DESTROY`.
 - IAM by grants only: read the signing secret, `dynamodb:PutItem` on the table.
 - Outputs: `ReceiverUrl` and `DeliveriesTableName`.
+
+## The smoke environment
+
+The owner verifies the deployed stacks with `npm run smoke`, never CI
+([ADR 0004](adr/0004-owner-run-smoke-environment.md)):
+
+1. `smoke/run.ts` runs `cdk deploy WebhookDispatcherSmoke WebhookSmokeReceiver --require-approval
+   never -c smoke=true -c maxAttempts=2 -c backoffBaseSeconds=2 -c backoffMaxSeconds=8`
+   (`deployCommand` in `smoke/cdk.ts`, the repository's own CDK CLI started with Node.js).
+2. It reads the stack outputs (`QueueUrl`, `DeadLetterQueueUrl`, `ReceiverUrl`,
+   `DeliveriesTableName`) and finds `DeadLettersAlarm` among the dispatcher stack's resources.
+3. It posts once to the receiver without a signature, reads the delivery queue's `RedrivePolicy`,
+   and enqueues one snake_case job for each of `/ok`, `/flaky` and `/gone`.
+4. Every 15 seconds it reads the table (a consistent `Query` per delivery id), samples the
+   dead-letter queue with `VisibilityTimeout: 0`, so the messages stay visible to the alarm, and reads
+   the alarm's state history since the start. `evaluate` decides each check; the run stops when none
+   is pending, or after 15 minutes, when the pending ones fail.
+5. It prints the report, writes `smoke-report.json` and exits non-zero unless every check passed.
+
+`smoke/destroy.ts` reads the signing secret's ARN from the outputs, runs `cdk destroy` of both stacks
+with `--force -c smoke=true`, and deletes the secret with `ForceDeleteWithoutRecovery` if it still
+exists or is scheduled for deletion; it also finds it by its `aws:cloudformation:stack-name` tag, so
+a second run cleans up after a first that stopped halfway.
