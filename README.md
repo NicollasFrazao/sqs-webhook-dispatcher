@@ -227,7 +227,7 @@ Last run, filled in by the owner:
 
 | Date | Region | `/ok` | `/flaky` | `/gone` | `DeadLettersAlarm` |
 |---|---|---|---|---|---|
-| | | | | | |
+| 2026-12-18 | `us-east-2` | passed | passed | passed | passed |
 
 ## Possible next steps
 
