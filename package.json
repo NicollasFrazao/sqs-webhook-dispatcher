@@ -28,13 +28,13 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@aws-sdk/client-secrets-manager": "3.1189.0",
-    "@aws-sdk/client-sqs": "3.1189.0"
+    "@aws-sdk/client-secrets-manager": "3.1193.0",
+    "@aws-sdk/client-sqs": "3.1193.0"
   },
   "devDependencies": {
-    "@aws-sdk/client-cloudformation": "3.1189.0",
-    "@aws-sdk/client-cloudwatch": "3.1189.0",
-    "@aws-sdk/client-dynamodb": "3.1189.0",
+    "@aws-sdk/client-cloudformation": "3.1193.0",
+    "@aws-sdk/client-cloudwatch": "3.1193.0",
+    "@aws-sdk/client-dynamodb": "3.1193.0",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.2.4",
     "@eslint/js": "10.0.1",
